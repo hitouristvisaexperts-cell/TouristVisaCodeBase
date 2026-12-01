@@ -6,7 +6,7 @@ import { useNavigation } from "@/context/NavigationContext";
 import type { ArticleData } from "@/context/NavigationContext";
 import { FALLBACK_ARTICLES } from "@/data/fallbackArticles";
 
-const API_BASE = "https://shop.touristvisaexperts.com/api";
+const API_BASE = import.meta.env.VITE_API_URL || "/api";
 
 export const Blog = () => {
   const [posts, setPosts] = useState<ArticleData[]>([])

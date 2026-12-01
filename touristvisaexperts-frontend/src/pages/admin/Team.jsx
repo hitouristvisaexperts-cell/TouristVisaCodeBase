@@ -22,7 +22,13 @@ export default function AdminTeam() {
       setModal(false)
       setForm({ name:'', email:'', phone:'', password:'', role:'team' })
       load()
-    } catch (err) { setError(err.response?.data?.message || 'Failed to create') }
+    } catch (err) {
+      const data = err.response?.data
+      const detail = Array.isArray(data?.errors) && data.errors.length
+        ? data.errors.map((e) => e.message).join(', ')
+        : data?.message
+      setError(detail || 'Failed to create')
+    }
     finally { setSaving(false) }
   }
 
@@ -124,7 +130,7 @@ export default function AdminTeam() {
                 maxLength={key === 'phone' ? 10 : undefined}
                 value={form[key]}
                 onChange={(e) => setForm({ ...form, [key]: key === 'phone' ? e.target.value.replace(/\D/g, '').slice(0, 10) : e.target.value })}
-                placeholder={key === 'phone' ? '10-digit phone number' : ''}
+                placeholder={key === 'phone' ? '10-digit phone number' : key === 'password' ? 'Min 8 chars with letters & numbers' : ''}
               />
             </div>
           ))}

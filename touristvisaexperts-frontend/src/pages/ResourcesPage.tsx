@@ -1,18 +1,11 @@
 import { useState, useEffect } from 'react'
 import { motion } from 'motion/react'
-import { BookOpen, FileText, Newspaper, PlaneTakeoff, ArrowRight, Sparkles, Clock, Calendar } from 'lucide-react'
+import { ArrowRight, Sparkles, Clock, Calendar } from 'lucide-react'
 import Navbar from '../components/Navbar'
 import { Footer } from '../components/site/Footer'
 import { useNavigation } from '../context/NavigationContext'
 import { FALLBACK_ARTICLES } from '../data/fallbackArticles'
 import type { ArticleData } from '../context/NavigationContext'
-
-const UPCOMING = [
-  { Icon: BookOpen, title: 'Visa Guides', text: 'Step-by-step guides for Schengen, UK, USA, Canada and more.' },
-  { Icon: FileText, title: 'Document Checklists', text: 'Essential checklists for every destination we cover.' },
-  { Icon: Newspaper, title: 'Embassy Updates', text: 'Changes to rules, fees, and appointment wait times.' },
-  { Icon: PlaneTakeoff, title: 'Travel Tips', text: 'Practical advice for your trip, from booking to boarding.' },
-]
 
 export default function ResourcesPage() {
   const { openConsultation, navigateTo, openArticle } = useNavigation()
@@ -117,20 +110,7 @@ export default function ResourcesPage() {
       </section>
 
       <section className="container mx-auto mt-4 max-w-5xl px-4 pb-16">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {UPCOMING.map(({ Icon, title, text }, i) => (
-            <motion.div key={title} initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
-              transition={{ duration: 0.5, delay: i * 0.08 }}
-              className="relative rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <span className="absolute right-4 top-4 rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-orange-500">Soon</span>
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-orange-50 text-orange-500"><Icon className="h-5 w-5" /></div>
-              <h3 className="mt-4 font-black text-[#0A1628]">{title}</h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-slate-500">{text}</p>
-            </motion.div>
-          ))}
-        </div>
-
-        <div className="mt-10 flex flex-col items-center gap-3 text-center">
+        <div className="flex flex-col items-center gap-3 text-center">
           <p className="text-sm text-slate-500">Need help right now?</p>
           <div className="flex flex-wrap justify-center gap-3">
             <button type="button" onClick={openConsultation}
