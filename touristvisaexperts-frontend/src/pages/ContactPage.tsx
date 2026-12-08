@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { motion } from 'motion/react'
 import { toast } from 'sonner'
-import { Mail, MapPin, Send, User, MessageSquare, Tag, CheckCircle2, Headphones, ArrowRight, Phone, MessageCircle } from 'lucide-react'
+import { Mail, Send, User, MessageSquare, Tag, CheckCircle2, Headphones, ArrowRight, Phone, MessageCircle } from 'lucide-react'
 import Navbar from '../components/Navbar'
 import { Footer } from '../components/site/Footer'
 import { useNavigation } from '../context/NavigationContext'
@@ -110,7 +110,7 @@ export default function ContactPage() {
                   <label htmlFor="c-phone" className={label}>Phone (optional)</label>
                   <div className="flex items-center rounded-xl border border-slate-200 bg-white transition focus-within:border-orange-400 focus-within:ring-2 focus-within:ring-orange-100">
                     <CountryCodeSelect value={dial} onChange={setDial} className="border-r border-slate-200 py-3 pl-4 pr-2.5 text-sm text-slate-700" />
-                    <input id="c-phone" type="tel" className="min-w-0 flex-1 bg-transparent px-3 py-3 text-[15px] text-slate-800 outline-none placeholder:text-slate-400" value={form.phone} onChange={e => setForm(f => ({ ...f, phone: cleanPhone(dial, e.target.value) }))} placeholder="98765 43210" autoComplete="tel-national" inputMode="numeric" maxLength={phoneMaxDigits(dial)} />
+                    <input id="c-phone" type="tel" className="min-w-0 flex-1 bg-transparent px-3 py-3 text-[15px] text-slate-800 outline-none placeholder:text-slate-400" value={form.phone} onChange={e => setForm(f => ({ ...f, phone: cleanPhone(dial, e.target.value) }))} placeholder="Enter your mobile number" autoComplete="tel-national" inputMode="numeric" maxLength={phoneMaxDigits(dial)} />
                   </div>
                 </div>
                 <div className="sm:col-span-2">
@@ -143,49 +143,18 @@ export default function ContactPage() {
 
           {/* Side info */}
           <div className="flex flex-col gap-4">
-            <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-              <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400">Direct Contact</p>
-              
-              <div className="mt-4 flex flex-col gap-3.5">
-                <a href={`mailto:${CONTACT.email}`} className="flex items-center gap-3 text-sm text-slate-700 hover:text-orange-600 transition-colors">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-orange-600">
-                    <Mail className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <p className="text-[11px] font-medium text-slate-400">Email Support</p>
-                    <p className="font-semibold text-slate-800">{CONTACT.email}</p>
-                  </div>
-                </a>
-
-                <a href={`tel:${CONTACT.phoneTel}`} className="flex items-center gap-3 text-sm text-slate-700 hover:text-orange-600 transition-colors">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-green-50 text-green-600">
-                    <Phone className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <p className="text-[11px] font-medium text-slate-400">Phone Support</p>
-                    <p className="font-semibold text-slate-800">{CONTACT.phoneDisplay}</p>
-                  </div>
-                </a>
-
-                <a href={`https://wa.me/${CONTACT.whatsappNumber}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 text-sm text-slate-700 hover:text-green-600 transition-colors">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
-                    <MessageCircle className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <p className="text-[11px] font-medium text-slate-400">WhatsApp Chat</p>
-                    <p className="font-semibold text-slate-800">Quick reply on WhatsApp</p>
-                  </div>
-                </a>
-              </div>
-
-              <div className="my-5 border-t border-slate-100" />
-
-              <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400">Our Office</p>
-              <div className="mt-2.5 flex items-start gap-3 text-xs leading-relaxed text-slate-600">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-orange-500" /> {CONTACT.address}
-              </div>
-
-              <div className="mt-5 flex gap-2.5">
+            <div className="rounded-3xl bg-[#0A1628] p-6 text-white">
+              <Headphones className="h-6 w-6 text-orange-400" />
+              <h3 className="mt-3 text-lg font-black">Prefer to talk it through?</h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-white/60">Book a 15-minute, 1-on-1 consultation with a visa expert.</p>
+              <button type="button" onClick={openConsultation}
+                className="mt-4 inline-flex items-center gap-2 rounded-xl bg-orange-500 px-5 py-3 text-sm font-bold text-white transition hover:bg-orange-600">
+                Book a consultation <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-sm">
+              <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400">Follow us on social media</p>
+              <div className="mt-3.5 flex justify-center gap-2.5">
                 {SOCIAL_LINKS.map(({ label: l, href, Icon }) => (
                   <a key={l} href={href} target="_blank" rel="noopener noreferrer" aria-label={l} title={l}
                     className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 text-slate-600 transition hover:border-orange-500 hover:bg-orange-500 hover:text-white">
@@ -193,15 +162,6 @@ export default function ContactPage() {
                   </a>
                 ))}
               </div>
-            </div>
-            <div className="rounded-3xl bg-[#0A1628] p-6 text-white">
-              <Headphones className="h-6 w-6 text-orange-400" />
-              <h3 className="mt-3 text-lg font-black">Prefer to talk it through?</h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-white/60">Book a 30-minute, 1-on-1 consultation with a visa expert.</p>
-              <button type="button" onClick={openConsultation}
-                className="mt-4 inline-flex items-center gap-2 rounded-xl bg-orange-500 px-5 py-3 text-sm font-bold text-white transition hover:bg-orange-600">
-                Book a consultation <ArrowRight className="h-4 w-4" />
-              </button>
             </div>
           </div>
         </div>

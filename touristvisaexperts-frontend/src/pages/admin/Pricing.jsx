@@ -30,9 +30,10 @@ const DEFAULT_CASHBACK = {
 }
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString('en-IN')}`
-const gstSplit = (total) => {
-  const base = Math.round((Number(total || 0) / 1.18) * 100) / 100
-  return { base, gst: Math.round((Number(total || 0) - base) * 100) / 100 }
+const gstSplit = (baseAmount) => {
+  const base = Math.round(Number(baseAmount || 0) * 100) / 100
+  const gst = Math.round(base * 0.18 * 100) / 100
+  return { base, gst, total: Math.round((base + gst) * 100) / 100 }
 }
 
 export default function AdminPricing() {
@@ -136,19 +137,19 @@ export default function AdminPricing() {
         {/* ── PRICES TAB ── */}
         {tab === 'pricing' && (
           <div style={card}>
-            <div style={{ fontWeight: 700, fontSize: 15, color: '#0f172a' }}>Prices (₹, including 18% GST)</div>
+            <div style={{ fontWeight: 700, fontSize: 15, color: '#0f172a' }}>Prices (₹, base amount — 18% GST added on top)</div>
             <div style={{ fontSize: 12, color: '#64748b', marginTop: 2, marginBottom: 18 }}>
-              Customers everywhere pay in rupees through Razorpay. The base amount and GST split shown to customers are worked out from these totals.
+              Customers everywhere pay in rupees through Razorpay. Each entered amount is the base amount, with 18% GST added on top.
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {PRICE_FIELDS.map(f => {
-                const { base, gst } = gstSplit(prices[f.key])
+                const { base, gst, total } = gstSplit(prices[f.key])
                 return (
                   <div key={f.key} className="r-price-row" style={{ display: 'grid', gridTemplateColumns: '1fr 160px', gap: 14, alignItems: 'center', padding: 14, borderRadius: 12, border: '1px solid #f1f5f9', background: '#fafafa' }}>
                     <div>
                       <div style={{ fontWeight: 700, fontSize: 13.5, color: '#0f172a' }}>{f.label}</div>
                       <div style={{ fontSize: 11.5, color: '#64748b', marginTop: 2 }}>{f.hint}</div>
-                      <div style={{ fontSize: 11.5, color: '#64748b', marginTop: 4 }}>Base {inr(base)} + GST {inr(gst)}</div>
+                      <div style={{ fontSize: 11.5, color: '#64748b', marginTop: 4 }}>Base {inr(base)} + GST {inr(gst)} = Total {inr(total)}</div>
                     </div>
                     <div style={{ position: 'relative' }}>
                       <span style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#64748b', fontWeight: 700 }}>₹</span>

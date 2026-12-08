@@ -39,7 +39,7 @@ const SECTIONS: LegalSection[] = [
   },
   {
     title: 'Limitation of liability',
-    content: 'To the maximum extent permitted by law, our total liability for any claim is limited to the fees you actually paid us for the specific service concerned, as set out in our Terms & Conditions. Complaints must first be raised through our internal complaint process — email support@touristvisaexperts.com and hitouristvisaexperts@gmail.com, plus a call with our internal team — before any further action.',
+    content: 'To the maximum extent permitted by law, our total liability for any claim is limited to the fees you actually paid us for the specific service concerned, as set out in our Terms & Conditions. Complaints must first be raised through our internal complaint process before any further action.',
   },
 ]
 

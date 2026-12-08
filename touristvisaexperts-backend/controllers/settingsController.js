@@ -122,3 +122,60 @@ exports.updateSettings = async (req, res) => {
     res.status(500).json({ success: false, message: 'Could not save settings.' });
   }
 };
+
+const DEFAULT_TOP_DESTINATIONS = [
+  { id: 'schengen',  country: 'Schengen',  tagline: 'Travel across 29 European countries with one visa.',   flag: '🇪🇺', popular: false, image: '' },
+  { id: 'uk',        country: 'UK',        tagline: 'Discover rich history and world-class education.',      flag: '🇬🇧', popular: false, image: '' },
+  { id: 'france',    country: 'France',    tagline: 'Art, cuisine and the Eiffel Tower await.',              flag: '🇫🇷', popular: false, image: '' },
+  { id: 'usa',       country: 'USA',       tagline: 'Explore iconic cities and endless opportunities.',      flag: '🇺🇸', popular: true,  image: '' },
+  { id: 'australia', country: 'Australia', tagline: 'Enjoy beautiful beaches and a high quality of life.',   flag: '🇦🇺', popular: false, image: '' },
+  { id: 'canada',    country: 'Canada',    tagline: 'Experience stunning nature and vibrant cities.',        flag: '🇨🇦', popular: false, image: '' },
+  { id: 'singapore', country: 'Singapore', tagline: 'A perfect blend of culture, innovation and lifestyle.', flag: '🇸🇬', popular: false, image: '' },
+];
+
+function sanitizeDestinations(list) {
+  if (!Array.isArray(list)) return DEFAULT_TOP_DESTINATIONS;
+  return list
+    .filter((item) => item && typeof item.country === 'string' && item.country.trim())
+    .slice(0, 24)
+    .map((item, idx) => ({
+      id: String(item.id || `dest-${idx}-${Date.now()}`).trim().slice(0, 60),
+      country: String(item.country).trim().slice(0, 80),
+      tagline: String(item.tagline || '').trim().slice(0, 220),
+      flag: String(item.flag || '🌍').trim().slice(0, 12),
+      popular: Boolean(item.popular),
+      image: typeof item.image === 'string' ? item.image.trim().slice(0, 500000) : '',
+    }));
+}
+
+// GET /api/settings/destinations — public
+exports.getDestinations = async (req, res) => {
+  try {
+    const doc = await Settings.findOne({ key: 'topDestinations' });
+    let data = DEFAULT_TOP_DESTINATIONS;
+    if (doc?.value) {
+      try {
+        const parsed = JSON.parse(doc.value);
+        if (Array.isArray(parsed)) data = parsed;
+      } catch { /* use defaults */ }
+    }
+    res.json({ success: true, data });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Could not load destinations.' });
+  }
+};
+
+// PUT /api/settings/destinations — admin only
+exports.updateDestinations = async (req, res) => {
+  try {
+    const items = sanitizeDestinations(req.body?.destinations);
+    await Settings.findOneAndUpdate(
+      { key: 'topDestinations' },
+      { key: 'topDestinations', value: JSON.stringify(items) },
+      { upsert: true, new: true }
+    );
+    res.json({ success: true, data: items });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Could not save destinations.' });
+  }
+};

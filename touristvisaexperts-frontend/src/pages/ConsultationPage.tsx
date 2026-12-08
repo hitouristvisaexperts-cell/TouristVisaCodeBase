@@ -3,14 +3,15 @@ import { motion, useInView, AnimatePresence } from 'motion/react'
 import Navbar from '../components/Navbar'
 import { Footer } from '../components/site/Footer'
 import { toast } from 'sonner'
-import { PRICES, formatInr } from '../lib/pricing'
+import { PRICES, formatInr, addGst } from '../lib/pricing'
+import { downloadPaymentReceiptPdf } from '../lib/receiptPdf'
 import { PromoCodeBox } from '../components/site/PromoCodeBox'
 import { CountryCodeSelect, DEFAULT_DIAL_CODE, withDialCode } from '../components/site/CountryCodeSelect'
 import { nameError, isValidEmail, phoneError, cleanPhone } from '../lib/validate'
 import {
   User, Mail, Phone, MessageSquare, Globe, Send,
   Shield, Clock, ChevronDown,
-  Headphones, Zap, Award, ArrowRight, Check, Sparkles,
+  Headphones, Zap, Award, ArrowRight, Check, Sparkles, Download,
 } from 'lucide-react'
 
 declare global { interface Window { Razorpay: any } }
@@ -24,14 +25,12 @@ const COUNTRIES = [
 ]
 
 const NATIONALITIES = [
-  'Indian', 'Pakistani', 'Bangladeshi', 'Sri Lankan', 'Nepali',
-  'Afghan', 'Other',
+  'Indian', 'Other',
 ]
 
 const HIGHLIGHTS = [
   { icon: Headphones, label: '1-on-1 Sessions',   color: '#22C55E' },
-  { icon: Clock,      label: '30-Min Sessions',   color: '#3B82F6' },
-  { icon: Award,      label: 'Fee Credited Back', color: '#8B5CF6' },
+  { icon: Clock,      label: '15-Min Sessions',   color: '#3B82F6' },
 ]
 
 const TRUST = [
@@ -52,29 +51,68 @@ const EMPTY: Field = {
   nationality: '', country: '', message: '', promoCode: '',
 }
 
-/* ── Custom Select ─────────────────────────────────────────────────── */
-function Select({
-  id, label, icon: Icon, value, onChange, options, placeholder,
+/* ── Nationality Select (Indian / Other + custom input when Other) ──── */
+function NationalitySelect({
+  id, label, icon: Icon, value, onChange, placeholder,
 }: {
   id: string; label: string; icon: React.ElementType; value: string
-  onChange: (v: string) => void; options: string[]; placeholder: string
+  onChange: (v: string) => void; placeholder: string
 }) {
   const [open, setOpen] = useState(false)
+  const [otherMode, setOtherMode] = useState(false)
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', onDocClick)
+    return () => document.removeEventListener('mousedown', onDocClick)
+  }, [])
+
+  useEffect(() => {
+    if (otherMode) setTimeout(() => inputRef.current?.focus(), 30)
+  }, [otherMode])
+
   return (
-    <div className="relative">
+    <div ref={wrapRef} className="relative">
       <label htmlFor={id} className="block text-[11px] font-bold uppercase tracking-widest text-slate-500 mb-1.5">{label}</label>
-      <button
-        type="button"
-        id={id}
-        onClick={() => setOpen(o => !o)}
-        className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl border text-sm transition-all duration-200 bg-white text-left
-          ${value ? 'text-slate-800 border-orange-300 ring-1 ring-orange-200' : 'text-slate-400 border-slate-200'}
-          hover:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200 focus:border-orange-400`}
-      >
-        <Icon size={16} className={value ? 'text-orange-500' : 'text-slate-400'} />
-        <span className="flex-1 truncate">{value || placeholder}</span>
-        <ChevronDown size={15} className={`text-slate-400 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
-      </button>
+      {otherMode ? (
+        <div className="flex items-center gap-3 px-4 py-3.5 rounded-2xl border border-orange-300 ring-1 ring-orange-200 bg-white transition-all duration-200">
+          <Icon size={16} className="text-orange-500 shrink-0" />
+          <input
+            ref={inputRef}
+            id={id}
+            type="text"
+            value={value}
+            onChange={e => onChange(e.target.value)}
+            placeholder="Enter your nationality"
+            className="flex-1 bg-transparent text-sm text-slate-800 placeholder:text-slate-400 outline-none min-w-0"
+          />
+          <button
+            type="button"
+            onClick={() => { setOtherMode(false); setOpen(true) }}
+            title="Choose Indian or Other"
+            className="text-slate-400 hover:text-slate-600 shrink-0"
+          >
+            <ChevronDown size={15} />
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          id={id}
+          onClick={() => setOpen(o => !o)}
+          className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl border text-sm transition-all duration-200 bg-white text-left
+            ${value ? 'text-slate-800 border-orange-300 ring-1 ring-orange-200' : 'text-slate-400 border-slate-200'}
+            hover:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200 focus:border-orange-400`}
+        >
+          <Icon size={16} className={value ? 'text-orange-500' : 'text-slate-400'} />
+          <span className="flex-1 truncate">{value || placeholder}</span>
+          <ChevronDown size={15} className={`text-slate-400 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+        </button>
+      )}
       <AnimatePresence>
         {open && (
           <motion.ul
@@ -84,10 +122,94 @@ function Select({
             transition={{ duration: 0.15, ease: 'easeOut' }}
             className="absolute z-50 top-full mt-1.5 w-full bg-white border border-slate-200 rounded-2xl shadow-xl overflow-auto max-h-52 text-sm"
           >
-            {options.map(opt => (
+            {NATIONALITIES.map(opt => (
               <li key={opt}>
                 <button
                   type="button"
+                  onClick={() => {
+                    setOpen(false)
+                    if (opt === 'Other') {
+                      onChange('')
+                      setOtherMode(true)
+                    } else {
+                      setOtherMode(false)
+                      onChange(opt)
+                    }
+                  }}
+                  className={`w-full text-left px-4 py-2.5 flex items-center gap-2 hover:bg-orange-50 transition-colors
+                    ${value === opt ? 'text-orange-600 font-semibold bg-orange-50/60' : 'text-slate-700'}`}
+                >
+                  {value === opt && <Check size={13} className="text-orange-500 shrink-0" />}
+                  <span className={value === opt ? 'ml-0' : 'ml-5'}>{opt}</span>
+                </button>
+              </li>
+            ))}
+          </motion.ul>
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}
+
+/* ── Searchable Select (shows matches only when text is entered) ────── */
+function Select({
+  id, label, icon: Icon, value, onChange, options, placeholder,
+}: {
+  id: string; label: string; icon: React.ElementType; value: string
+  onChange: (v: string) => void; options: string[]; placeholder: string
+}) {
+  const [open, setOpen] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const wrapRef = useRef<HTMLDivElement>(null)
+
+  const q = value.trim().toLowerCase()
+  const filtered = q.length > 0
+    ? options.filter(opt => opt.toLowerCase().includes(q))
+    : []
+
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', onDocClick)
+    return () => document.removeEventListener('mousedown', onDocClick)
+  }, [])
+
+  return (
+    <div ref={wrapRef} className="relative">
+      <label htmlFor={id} className="block text-[11px] font-bold uppercase tracking-widest text-slate-500 mb-1.5">{label}</label>
+      <div
+        className={`flex items-center gap-3 px-4 py-3.5 rounded-2xl border bg-white transition-all duration-200
+          ${focused || value ? 'border-orange-300 ring-1 ring-orange-200' : 'border-slate-200'}
+          hover:border-orange-300`}
+      >
+        <Icon size={16} className={focused || value ? 'text-orange-500' : 'text-slate-400'} />
+        <input
+          id={id}
+          type="text"
+          value={value}
+          onChange={e => { onChange(e.target.value); setOpen(true) }}
+          onFocus={() => { setFocused(true); if (value.trim()) setOpen(true) }}
+          onBlur={() => setFocused(false)}
+          placeholder={placeholder}
+          autoComplete="off"
+          className="flex-1 bg-transparent text-sm text-slate-800 placeholder:text-slate-400 outline-none min-w-0"
+        />
+      </div>
+      <AnimatePresence>
+        {open && filtered.length > 0 && (
+          <motion.ul
+            initial={{ opacity: 0, y: -8, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -8, scale: 0.97 }}
+            transition={{ duration: 0.15, ease: 'easeOut' }}
+            className="absolute z-50 top-full mt-1.5 w-full bg-white border border-slate-200 rounded-2xl shadow-xl overflow-auto max-h-52 text-sm"
+          >
+            {filtered.map(opt => (
+              <li key={opt}>
+                <button
+                  type="button"
+                  onMouseDown={e => e.preventDefault()}
                   onClick={() => { onChange(opt); setOpen(false) }}
                   className={`w-full text-left px-4 py-2.5 flex items-center gap-2 hover:bg-orange-50 transition-colors
                     ${value === opt ? 'text-orange-600 font-semibold bg-orange-50/60' : 'text-slate-700'}`}
@@ -207,7 +329,7 @@ export default function ConsultationPage() {
 
   const [payError, setPayError] = useState('')
   const [promo, setPromo] = useState<{ code: string; amountPaise: number } | null>(null)
-  const price = PRICES.consultation
+  const price = addGst(PRICES.consultation).total
   const payPrice = promo ? promo.amountPaise / 100 : price
 
   // Pay the consultation fee (incl. GST) with Razorpay; the booking is then saved and our team alerted
@@ -293,7 +415,7 @@ export default function ConsultationPage() {
             className="inline-flex items-center gap-2 bg-orange-500/15 border border-orange-500/30 text-orange-400 text-[11px] font-bold uppercase tracking-widest px-4 py-1.5 rounded-full mb-6"
           >
             <Sparkles size={12} />
-            1-on-1 Consultation — {formatInr(price)}
+            1-on-1 Consultation
           </motion.div>
 
           <motion.h1
@@ -382,12 +504,28 @@ export default function ConsultationPage() {
                       Payment received. A visa expert will contact you to confirm a time for your session.
                       Check your email for the confirmation.
                     </p>
-                    <button
-                      onClick={() => { setForm(EMPTY); setSubmitted(false) }}
-                      className="mt-7 px-6 py-2.5 rounded-full bg-orange-500 text-white text-sm font-bold hover:bg-orange-600 transition-colors"
-                    >
-                      Book Another
-                    </button>
+                    <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => downloadPaymentReceiptPdf({
+                          customerName: `${form.firstName} ${form.lastName}`.trim() || 'Customer',
+                          customerEmail: form.email.trim(),
+                          service: '1-on-1 Visa Consultation (30 mins)',
+                          details: form.country ? `Destination: ${form.country}` : undefined,
+                          totalPaidInr: price,
+                        })}
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-slate-200 bg-slate-100 text-slate-800 text-sm font-bold hover:bg-slate-200 transition-colors"
+                      >
+                        <Download size={15} className="text-orange-500" />
+                        Download Receipt (PDF)
+                      </button>
+                      <button
+                        onClick={() => { setForm(EMPTY); setSubmitted(false) }}
+                        className="px-6 py-2.5 rounded-full bg-orange-500 text-white text-sm font-bold hover:bg-orange-600 transition-colors"
+                      >
+                        Book Another
+                      </button>
+                    </div>
                   </motion.div>
                 ) : (
                   <motion.form
@@ -409,7 +547,7 @@ export default function ConsultationPage() {
 
                     {/* Phone row */}
                     <div className="grid sm:grid-cols-2 gap-5">
-                      <Input id="mobile" type="tel"   label="Mobile Number"   icon={Phone} value={form.mobile}   onChange={set('mobile')}   placeholder="98765 43210" prefix={<CountryCodeSelect value={mobileCode} onChange={setMobileCode} />} required />
+                      <Input id="mobile" type="tel"   label="Mobile Number"   icon={Phone} value={form.mobile}   onChange={set('mobile')}   placeholder="Enter your mobile number" prefix={<CountryCodeSelect value={mobileCode} onChange={setMobileCode} />} required />
                       <div>
                         <div className="flex items-center justify-between mb-1.5">
                           <label htmlFor="whatsapp" className="text-[11px] font-bold uppercase tracking-wider text-slate-500">WhatsApp Number</label>
@@ -425,13 +563,13 @@ export default function ConsultationPage() {
                             <span className="text-[11px] font-semibold text-slate-500">Same as mobile</span>
                           </label>
                         </div>
-                        <Input id="whatsapp" type="tel" label="" icon={Phone} value={waSameAsMobile ? form.mobile : form.whatsapp} onChange={waSameAsMobile ? () => {} : set('whatsapp')} placeholder="98765 43210" prefix={<CountryCodeSelect value={waSameAsMobile ? mobileCode : waCode} onChange={setWaCode} />} />
+                        <Input id="whatsapp" type="tel" label="" icon={Phone} value={waSameAsMobile ? form.mobile : form.whatsapp} onChange={waSameAsMobile ? () => {} : set('whatsapp')} placeholder="Enter your WhatsApp number" prefix={<CountryCodeSelect value={waSameAsMobile ? mobileCode : waCode} onChange={setWaCode} />} />
                       </div>
                     </div>
 
                     {/* Dropdowns */}
                     <div className="grid sm:grid-cols-2 gap-5">
-                      <Select id="nationality" label="Nationality"          icon={Globe} value={form.nationality} onChange={set('nationality')} options={NATIONALITIES} placeholder="Select Nationality" />
+                      <NationalitySelect id="nationality" label="Nationality" icon={Globe} value={form.nationality} onChange={set('nationality')} placeholder="Select Nationality" />
                       <Select id="country"     label="Country You Apply For" icon={Globe} value={form.country}     onChange={set('country')}     options={COUNTRIES}     placeholder="Select Country" />
                     </div>
 

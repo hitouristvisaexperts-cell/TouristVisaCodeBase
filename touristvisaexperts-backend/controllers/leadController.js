@@ -4,7 +4,7 @@ const User = require('../models/User');
 const Settings = require('../models/Settings');
 const sendEmail = require('../utils/sendEmail');
 const notify = require('../utils/notifyHelper');
-const { getPrices, findCoupon, applyCoupon } = require('../utils/pricing');
+const { getPrices, findCoupon, applyCoupon, withGstPaise } = require('../utils/pricing');
 const {
   razorpayClient, isValidSignature, fetchOrder, orderKind, claimPayment, finishPayment, releasePayment, escapeHtml, rupees,
 } = require('../utils/razorpayHelper');
@@ -62,7 +62,7 @@ exports.createConsultationOrder = async (req, res) => {
       coupon = await findCoupon(req.body.promoCode, 'consultation');
       if (!coupon) return res.status(400).json({ success: false, message: 'Invalid or expired promotion code.' });
     }
-    const fullPaise = consultation * 100;
+    const fullPaise = withGstPaise(consultation);
     const amount = applyCoupon(coupon, fullPaise, 1);
     const order = await razorpayClient().orders.create({
       amount, currency: 'INR', receipt: `cs_${Date.now()}`,
@@ -191,7 +191,7 @@ exports.validateConsultationCoupon = async (req, res) => {
     const coupon = await findCoupon(req.body?.promoCode, 'consultation');
     if (!coupon) return res.status(400).json({ success: false, message: 'This promo code is not valid for consultations.' });
     const { consultation } = await getPrices();
-    const fullPaise = consultation * 100;
+    const fullPaise = withGstPaise(consultation);
     res.json({ success: true, code: coupon.code, originalAmount: fullPaise, finalAmount: applyCoupon(coupon, fullPaise, 1) });
   } catch {
     res.status(500).json({ success: false, message: 'Could not check the promo code. Please try again.' });

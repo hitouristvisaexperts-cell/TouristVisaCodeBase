@@ -115,7 +115,12 @@ export const Footer = () => {
 
       <div className="border-t border-white/10">
         <div className="container mx-auto flex flex-col items-center justify-between gap-3 px-4 sm:px-6 py-5 text-xs text-white/60 md:flex-row">
-          <span>© {new Date().getFullYear()} Tourist Visa Experts. All rights reserved.</span>
+          <div className="text-center md:text-left">
+            <div>© {new Date().getFullYear()} Tourist Visa Experts. All rights reserved.</div>
+            <div className="mt-1 text-[11px] text-white/50">
+              Tourist Visa Experts is a trading name of Namaste Travel Amigo Private Limited, a company registered in India. CIN: U79110AP2025PTC119744 · GSTIN: 37AAKCN5440L1Z1
+            </div>
+          </div>
           <div className="flex flex-wrap justify-center gap-5">
             <a href="/privacy" className="hover:text-primary">Privacy Policy</a>
             <a href="/terms" className="hover:text-primary">Terms of Service</a>

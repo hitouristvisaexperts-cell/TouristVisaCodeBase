@@ -9,13 +9,13 @@ export const faqs = [
   { Icon: FileText,     q: "What documents are required for visa?",          a: "Typically a valid passport, photographs, proof of funds, travel itinerary, and any country-specific documents. We provide a complete checklist." },
   { Icon: Lock,         q: "Is my information secure with you?",             a: "Absolutely. All data is encrypted and stored securely. We never share your information with third parties." },
   { Icon: Mic,          q: "Can you help with visa interview preparation?",  a: "Yes, our experts conduct mock interviews and share commonly asked questions to help you feel confident." },
-  { Icon: Award,        q: "What is your success rate?",                     a: "We maintain a high visa approval success rate thanks to our experienced team and rigorous document review process — and we're always transparent about your chances." },
+  { Icon: Award,        q: "What is your success rate?",                     a: "We do not publish a success rate. Every application is assessed independently by the relevant authority. Our role is to assist applicants with understanding requirements, preparing supporting documents and organising their applications. The final decision remains with the relevant visa or immigration authority." },
 ];
 
 export const FAQ = () => {
   const { openConsultation, navigateTo } = useNavigation();
   return (
-  <section id="faq" className="container mx-auto px-4 pb-20 scroll-mt-24">
+  <section id="faq" className="container mx-auto px-4 py-20 scroll-mt-24">
     <ScrollReveal direction="up" delay={0} duration={800}>
 
       {/* Section header */}

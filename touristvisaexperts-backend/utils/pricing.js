@@ -126,8 +126,13 @@ function applyCoupon(coupon, perPersonPaise, applicants = 1) {
 
 const clampApplicants = (n) => Math.max(1, Math.min(20, parseInt(n, 10) || 1));
 
+const GST_RATE = 0.18;
+const withGstRupees = (baseRupees) => Math.round(Number(baseRupees || 0) * (1 + GST_RATE) * 100) / 100;
+const withGstPaise = (baseRupees) => Math.round(Number(baseRupees || 0) * (1 + GST_RATE) * 100);
+
 module.exports = {
   DEFAULT_PRICES, getPrices, invalidatePrices, sanitizePrices,
   firstTimeVisaPrice, visaPerPerson, isReapplicationCountry, REAPPLICATION_COUNTRIES,
   findCoupon, applyCoupon, sanitizeCoupons, clampApplicants, MIN_CHARGE_PAISE, COUPON_SERVICES,
+  GST_RATE, withGstRupees, withGstPaise,
 };

@@ -9,7 +9,7 @@ export default function ProtectedRoute({ children, roles, loginPath = '' }) {
 
   if (!user) {
     const isStrictAdminRoute = roles && roles.includes('admin') && !roles.includes('client')
-    return <Navigate to={loginPath || (isStrictAdminRoute ? '/admin/login' : '/login')} replace />
+    return <Navigate to={loginPath || (isStrictAdminRoute ? '/' : '/login')} replace />
   }
 
   // Role-based protection: prevent unauthorized cross-role access

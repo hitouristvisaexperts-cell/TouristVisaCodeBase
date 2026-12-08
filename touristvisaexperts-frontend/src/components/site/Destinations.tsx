@@ -1,6 +1,7 @@
+import { useState, useEffect } from "react";
 import { ArrowRight, Star } from "lucide-react";
 import { SectionHeading } from "./SectionHeading";
-import { FlagBadge, type Country } from "./FlagBadge";
+import { FlagBadge } from "./FlagBadge";
 import { ScrollReveal } from "@/components/magicui/scroll-reveal";
 import { useNavigation } from "@/context/NavigationContext";
 import usa from "@/assets/dest-usa.jpg";
@@ -11,24 +12,52 @@ import schengen from "@/assets/dest-schengen.jpg";
 import france from "@/assets/dest-france.jpg";
 import singapore from "@/assets/dest-singapore.jpg";
 
-type Item = { country: Country; image: string; tagline: string; popular?: boolean; flag: string };
+type Item = { id?: string; country: string; image: string; tagline: string; popular?: boolean; flag: string };
 
-const items: Item[] = [
+const FALLBACK_IMAGES: Record<string, string> = {
+  Schengen: schengen,
+  UK: uk,
+  France: france,
+  USA: usa,
+  Australia: australia,
+  Canada: canada,
+  Singapore: singapore,
+};
+
+const DEFAULT_ITEMS: Item[] = [
   // Order set by the client (Oct 2026)
-  { country: "Schengen",  image: schengen,  tagline: "Travel across 29 European countries with one visa.",                    flag: '🇪🇺' },
-  { country: "UK",        image: uk,        tagline: "Discover rich history and world-class education.",                       flag: '🇬🇧' },
-  { country: "France",    image: france,    tagline: "Art, cuisine and the Eiffel Tower await.",                               flag: '🇫🇷' },
-  { country: "USA",       image: usa,       tagline: "Explore iconic cities and endless opportunities.",        popular: true, flag: '🇺🇸' },
-  { country: "Australia", image: australia, tagline: "Enjoy beautiful beaches and a high quality of life.",                    flag: '🇦🇺' },
-  { country: "Canada",    image: canada,    tagline: "Experience stunning nature and vibrant cities.",                         flag: '🇨🇦' },
-  { country: "Singapore", image: singapore, tagline: "A perfect blend of culture, innovation and lifestyle.",                  flag: '🇸🇬' },
+  { id: "schengen",  country: "Schengen",  image: schengen,  tagline: "Travel across 29 European countries with one visa.",                    flag: '🇪🇺' },
+  { id: "uk",        country: "UK",        image: uk,        tagline: "Discover rich history and world-class education.",                       flag: '🇬🇧' },
+  { id: "france",    country: "France",    image: france,    tagline: "Art, cuisine and the Eiffel Tower await.",                               flag: '🇫🇷' },
+  { id: "usa",       country: "USA",       image: usa,       tagline: "Explore iconic cities and endless opportunities.",        popular: true, flag: '🇺🇸' },
+  { id: "australia", country: "Australia", image: australia, tagline: "Enjoy beautiful beaches and a high quality of life.",                    flag: '🇦🇺' },
+  { id: "canada",    country: "Canada",    image: canada,    tagline: "Experience stunning nature and vibrant cities.",                         flag: '🇨🇦' },
+  { id: "singapore", country: "Singapore", image: singapore, tagline: "A perfect blend of culture, innovation and lifestyle.",                  flag: '🇸🇬' },
 ];
 
 export const Destinations = () => {
   const { openVisaDetails, openAllDestinations } = useNavigation()
+  const [items, setItems] = useState<Item[]>(DEFAULT_ITEMS)
+
+  useEffect(() => {
+    const api = import.meta.env.VITE_API_URL || "/api"
+    fetch(`${api}/settings/destinations`)
+      .then((r) => r.json())
+      .then((json) => {
+        if (json?.success && Array.isArray(json.data)) {
+          setItems(
+            json.data.map((d: Item) => ({
+              ...d,
+              image: d.image || FALLBACK_IMAGES[d.country] || schengen,
+            }))
+          )
+        }
+      })
+      .catch(() => {})
+  }, [])
 
   return (
-    <section className="relative bg-gradient-hero py-20 pt-0 -mt-6">
+    <section className="relative bg-gradient-hero py-20">
       <div className="container mx-auto">
         <ScrollReveal direction="up" delay={0}>
           <SectionHeading
@@ -39,7 +68,7 @@ export const Destinations = () => {
         <div className="mt-8 grid grid-cols-2 gap-3 sm:mt-12 sm:gap-5 lg:grid-cols-4">
           {items.map((it) => (
             <article
-              key={it.country}
+              key={it.id || it.country}
               className={`group relative overflow-hidden rounded-2xl border bg-card text-center shadow-card transition-all duration-300 hover:-translate-y-2 hover:shadow-elevated ${
                 it.popular
                   ? "border-primary/40 ring-2 ring-primary/30 hover:ring-primary/60"
@@ -65,6 +94,7 @@ export const Destinations = () => {
               <div className="relative flex justify-center">
                 <FlagBadge
                   country={it.country}
+                  flag={it.flag}
                   className="absolute -top-6 h-12 w-12 sm:-top-7 sm:h-14 sm:w-14"
                 />
               </div>

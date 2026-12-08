@@ -31,6 +31,8 @@ export const getPricing = () => api.get('/settings/pricing')
 export const updatePricing = (data) => api.put('/settings', { pricing: JSON.stringify(data) })
 export const getCashback = () => api.get('/settings/pricing').then(r => r) // reuses settings endpoint
 export const updateCashback = (data) => api.put('/settings', { cashback: JSON.stringify(data) })
+export const getTopDestinations = () => api.get('/settings/destinations')
+export const updateTopDestinations = (destinations) => api.put('/settings/destinations', { destinations })
 
 export const getEscalations = (params) => api.get('/admin/escalations', { params })
 export const acknowledgeEscalation = (id) => api.put(`/admin/escalations/${id}/acknowledge`)

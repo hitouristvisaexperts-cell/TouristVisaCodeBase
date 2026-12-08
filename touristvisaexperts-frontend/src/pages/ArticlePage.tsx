@@ -157,10 +157,10 @@ export default function ArticlePage({ article }: ArticlePageProps) {
               Need Expert Help?
             </p>
             <h3 style={{ color: '#fff', fontSize: 22, fontWeight: 800, margin: '0 0 12px', letterSpacing: '-0.02em' }}>
-              Get Your Visa Approved — Fast.
+              Need help with your application?
             </h3>
             <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: 14, lineHeight: 1.7, margin: '0 0 24px' }}>
-              Our expert team handles everything from document preparation to submission — with a track record that speaks for itself.
+              Our specialists can help you understand requirements and prepare your documents.
             </p>
             <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
               <button
@@ -171,7 +171,7 @@ export default function ArticlePage({ article }: ArticlePageProps) {
                   fontSize: 14, fontWeight: 700, boxShadow: '0 4px 16px rgba(249,115,22,0.4)',
                 }}
               >
-                Book Free Consultation
+                Book a Consultation
               </button>
               <button
                 onClick={() => navigateTo('resources')}

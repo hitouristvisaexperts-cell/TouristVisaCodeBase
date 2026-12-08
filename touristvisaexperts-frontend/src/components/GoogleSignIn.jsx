@@ -9,7 +9,7 @@ import { useAuth } from '../context/AuthContext'
 
 // Public OAuth client ID (Google Cloud → Google Auth Platform → Clients)
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID
-  || '255901629118-q32ejsi969n0haqdc2quc0thru3dikce.apps.googleusercontent.com'
+  || '903867212122-oijul2g5f3qiki1ffqadprbhi9blt92b.apps.googleusercontent.com'
 const MARKETING_URL = import.meta.env.VITE_MARKETING_URL || ''
 
 const ROLE_REDIRECT = {

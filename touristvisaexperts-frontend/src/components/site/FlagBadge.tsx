@@ -109,14 +109,18 @@ const flags: Record<Country, JSX.Element> = {
   ),
 };
 
-export const FlagBadge = ({ country, className }: { country: Country; className?: string }) => (
+export const FlagBadge = ({ country, flag, className }: { country: string; flag?: string; className?: string }) => (
   <div
     className={cn(
-      "overflow-hidden rounded-full border-4 border-white shadow-lg ring-1 ring-black/5",
+      "overflow-hidden rounded-full border-4 border-white shadow-lg ring-1 ring-black/5 bg-white",
       className,
     )}
   >
-    {flags[country]}
+    {flags[country as Country] ?? (
+      <div className="flex h-full w-full items-center justify-center bg-slate-50 text-2xl leading-none">
+        {flag || "🌍"}
+      </div>
+    )}
   </div>
 );
 

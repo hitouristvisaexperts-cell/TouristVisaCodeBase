@@ -12,7 +12,8 @@ export default function ResourcesPage() {
   const [articles, setArticles] = useState<ArticleData[]>(FALLBACK_ARTICLES as ArticleData[])
 
   useEffect(() => {
-    fetch('/api/articles')
+    const apiBase = import.meta.env.VITE_API_URL || '/api'
+    fetch(`${apiBase}/articles`)
       .then((r) => r.json())
       .then((json) => {
         if (json.success && Array.isArray(json.data) && json.data.length > 0) {
@@ -48,15 +49,15 @@ export default function ResourcesPage() {
       </section>
 
       {/* Published Guides Grid */}
-      <section className="container mx-auto -mt-8 max-w-5xl px-4 pb-12">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
+      <section className="container mx-auto mt-10 max-w-7xl px-4 pb-12">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-12">
           {articles.map((article, i) => (
             <div
               key={article._id || i}
               onClick={() => openArticle(article as ArticleData)}
               className="bg-white rounded-3xl border border-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.04)] hover:shadow-[0_10px_30px_rgba(0,0,0,0.08)] transition-all duration-300 cursor-pointer flex flex-col group overflow-hidden hover:-translate-y-1"
             >
-              <div className="h-56 sm:h-60 overflow-hidden relative bg-slate-100">
+              <div className="h-44 sm:h-48 overflow-hidden relative bg-slate-100">
                 <img
                   src={article.imageUrl}
                   alt={article.title}
@@ -64,7 +65,7 @@ export default function ResourcesPage() {
                 />
               </div>
 
-              <div className="p-6 sm:p-7 flex flex-col flex-1">
+              <div className="p-5 flex flex-col flex-1">
                 {/* Category Tag */}
                 <div
                   className="text-xs font-bold uppercase tracking-wider mb-2"
@@ -75,7 +76,7 @@ export default function ResourcesPage() {
 
                 {/* Title */}
                 <h3
-                  className="text-xl sm:text-2xl font-black uppercase tracking-tight mb-3 transition-colors line-clamp-2"
+                  className="text-lg font-black uppercase tracking-tight mb-2.5 transition-colors line-clamp-2"
                   style={{ color: i % 2 === 0 ? '#ea580c' : '#0A1628' }}
                 >
                   {article.title}
@@ -109,7 +110,7 @@ export default function ResourcesPage() {
         </div>
       </section>
 
-      <section className="container mx-auto mt-4 max-w-5xl px-4 pb-16">
+      {/* <section className="container mx-auto mt-4 max-w-5xl px-4 pb-16">
         <div className="flex flex-col items-center gap-3 text-center">
           <p className="text-sm text-slate-500">Need help right now?</p>
           <div className="flex flex-wrap justify-center gap-3">
@@ -123,7 +124,7 @@ export default function ResourcesPage() {
             </button>
           </div>
         </div>
-      </section>
+      </section> */}
 
       <Footer />
     </div>

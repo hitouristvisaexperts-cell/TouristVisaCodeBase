@@ -4,7 +4,7 @@ import LegalPageLayout, { type LegalSection } from '../components/legal/LegalPag
 const SECTIONS: LegalSection[] = [
   {
     title: 'Placeholder Notice',
-    content: 'This page is a placeholder. The full Document Upload, AI & Chatbot Consent policy will be published here shortly. For questions in the meantime, please contact support@touristvisaexperts.com.',
+    content: 'The Document Upload, AI & Chatbot Consent policy is being finalised and will be published here once approved.',
   },
 ]
 

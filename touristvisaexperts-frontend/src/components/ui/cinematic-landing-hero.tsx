@@ -185,15 +185,19 @@ export function CinematicHero({
   cardDescription = (
     <>
       <span className="text-white font-semibold">Tourist Visa Experts</span>{" "}
-      provides end-to-end visa assistance — from document review and flight
-      reservations to embassy submission, with a high success rate and a
-      commitment to transparency.
+      is a visa assistance service operated by Namaste Travel Amigo Private
+      Limited, a company registered in India. We aim to simplify the visa
+      application process through structured guidance, document preparation
+      assistance and personalised support. Tourist Visa Experts is an
+      independent visa assistance service, not an embassy, consulate, government
+      department or immigration authority. All visa decisions are made
+      independently by the relevant authorities.
     </>
   ),
-  metricValue = 2450,
-  metricLabel = "Visas Approved",
+  metricValue = 0,
+  metricLabel = "Service Benefits",
   ctaHeading = "Ready to travel?",
-  ctaDescription = "Join thousands of Indian travelers who've simplified their visa journey with expert guidance from application to approval.",
+  ctaDescription = "Planning your next international journey? Explore our visa assistance services and understand the next steps in your application.",
   onCheckVisa,
   onBookConsultation,
   className,
@@ -291,11 +295,11 @@ export function CinematicHero({
       <section className="relative z-20" style={{ perspective: "1500px" }}>
         <div
           ref={mainCardRef}
-          className="main-card premium-depth-card relative overflow-hidden flex items-center justify-center w-full lg:min-h-[820px]"
+          className="main-card premium-depth-card relative overflow-hidden flex items-center justify-center w-full"
         >
           <div className="card-sheen" aria-hidden="true" />
 
-          <div className="relative w-full max-w-7xl mx-auto px-4 lg:px-12 flex flex-col gap-6 lg:grid lg:grid-cols-3 items-center lg:gap-8 z-10 py-14 lg:py-10">
+          <div className="relative w-full max-w-7xl mx-auto px-4 lg:px-12 flex flex-col gap-6 lg:grid lg:grid-cols-3 items-center lg:gap-8 z-10 py-10 lg:py-8">
 
             {/* Brand name — top on mobile, right on desktop */}
             <div className="card-right-text order-1 lg:order-3 flex justify-center lg:justify-end z-20 w-full">
@@ -342,16 +346,13 @@ export function CinematicHero({
                         </div>
                       </div>
 
-                      {/* Progress ring — approvals counter */}
-                      <div className="phone-widget relative w-44 h-44 mx-auto flex items-center justify-center mb-8 drop-shadow-[0_15px_25px_rgba(0,0,0,0.8)]">
-                        <svg className="absolute inset-0 w-full h-full" aria-hidden="true">
-                          <circle cx="88" cy="88" r="64" fill="none" stroke="rgba(255,255,255,0.03)" strokeWidth="12" />
-                          <circle className="progress-ring" cx="88" cy="88" r="64" fill="none" stroke="#F97316" strokeWidth="12" />
-                        </svg>
-                        <div className="text-center z-10 flex flex-col items-center">
-                          <span className="counter-val text-4xl font-extrabold tracking-tighter text-white">0</span>
-                          <span className="text-[8px] text-orange-200/60 uppercase tracking-[0.1em] font-bold mt-0.5">{metricLabel}</span>
-                        </div>
+                      {/* Service benefits */}
+                      <div className="phone-widget grid grid-cols-2 gap-2.5 my-4">
+                        {['Transparency', 'Structured Support', 'Personalised Guidance', 'Responsible Service'].map((benefit) => (
+                          <div key={benefit} className="widget-depth rounded-xl p-3 text-center border border-white/10">
+                            <span className="text-[11px] font-bold text-white leading-tight block">{benefit}</span>
+                          </div>
+                        ))}
                       </div>
 
                       {/* Status widgets */}
@@ -388,28 +389,6 @@ export function CinematicHero({
                   </div>
                 </div>
 
-                {/* Floating badge — Visa Approved */}
-                <div className="floating-badge absolute flex top-6 lg:top-12 left-[-15px] lg:left-[-80px] floating-ui-badge rounded-xl lg:rounded-2xl p-3 lg:p-4 items-center gap-3 lg:gap-4 z-30">
-                  <div className="w-8 h-8 lg:w-10 lg:h-10 rounded-full bg-gradient-to-b from-orange-500/20 to-orange-900/10 flex items-center justify-center border border-orange-400/30 shadow-inner">
-                    <span className="text-base lg:text-xl drop-shadow-lg" aria-hidden="true">✈️</span>
-                  </div>
-                  <div>
-                    <p className="text-white text-xs lg:text-sm font-bold tracking-tight">Visa Approved!</p>
-                    <p className="text-orange-200/50 text-[10px] lg:text-xs font-medium">Application successful</p>
-                  </div>
-                </div>
-
-                {/* Floating badge — Documents Verified */}
-                <div className="floating-badge absolute flex bottom-12 lg:bottom-20 right-[-15px] lg:right-[-80px] floating-ui-badge rounded-xl lg:rounded-2xl p-3 lg:p-4 items-center gap-3 lg:gap-4 z-30">
-                  <div className="w-8 h-8 lg:w-10 lg:h-10 rounded-full bg-gradient-to-b from-blue-500/20 to-blue-900/10 flex items-center justify-center border border-blue-400/30 shadow-inner">
-                    <span className="text-base lg:text-lg drop-shadow-lg" aria-hidden="true">📋</span>
-                  </div>
-                  <div>
-                    <p className="text-white text-xs lg:text-sm font-bold tracking-tight">Documents Verified</p>
-                    <p className="text-blue-200/50 text-[10px] lg:text-xs font-medium">Submitted to embassy</p>
-                  </div>
-                </div>
-
               </div>
             </div>
 
@@ -428,7 +407,7 @@ export function CinematicHero({
       </section>
 
       {/* 3 — Ending text (animates in once when reached) */}
-      <section className="relative flex items-center justify-center px-4 py-24 md:py-32">
+      <section className="relative flex items-center justify-center px-4 py-12 md:py-16">
       <div className="cta-wrapper relative z-10 flex flex-col items-center justify-center text-center w-full gsap-reveal">
         <p className="text-xs font-bold uppercase tracking-[0.25em] text-muted-foreground mb-4">
           Start your journey
@@ -468,8 +447,8 @@ export function CinematicHero({
               <line x1="3" y1="10" x2="21" y2="10" />
             </svg>
             <div className="text-left">
-              <div className="text-[10px] font-bold tracking-wider text-neutral-400 uppercase mb-[-2px]">Talk to an expert</div>
-              <div className="text-xl font-bold leading-none tracking-tight">Book Consultation</div>
+              <div className="text-[10px] font-bold tracking-wider text-neutral-400 uppercase mb-[-2px]">Start your</div>
+              <div className="text-xl font-bold leading-none tracking-tight">Visa Application</div>
             </div>
           </button>
         </div>

@@ -33,7 +33,7 @@ const STEPS = [
   },
   {
     num: '03',
-    badge: 'Highly Rated',
+    badge: '',
     title: 'Get Your Visa',
     color: '#22C55E',
     colorLight: 'rgba(34,197,94,0.12)',
@@ -211,6 +211,7 @@ function HoverStepCard({
             {num}
           </motion.div>
 
+          {badge && (
           <motion.span
             initial={{ opacity: 0, x: 8 }}
             animate={inView ? { opacity: 1, x: 0 } : {}}
@@ -225,6 +226,7 @@ function HoverStepCard({
           >
             {badge}
           </motion.span>
+          )}
         </div>
 
         {/* Step label */}
@@ -293,7 +295,7 @@ export const JourneyBanner = () => {
                 </h3>
                 <p className="mt-3 text-sm font-bold text-slate-700 md:text-base">
                   <Highlighter action="highlight" color="#FDE047" strokeWidth={1} animationDuration={900} isView={true}>
-                    We simplify the visa process in just 3 simple steps.
+                    Your visa journey begins with the right information
                   </Highlighter>
                 </p>
               </div>

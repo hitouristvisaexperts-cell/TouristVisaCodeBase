@@ -127,6 +127,7 @@ export default function Enquiries() {
                         </div>
                       )}
                       {row('WhatsApp', l.whatsapp)}
+                      {row('Nationality', l.nationality)}
                       {row('Destination', l.country)}
                       {row('Package', l.packageType)}
                       {row('Applicants', l.numberOfApplicants)}

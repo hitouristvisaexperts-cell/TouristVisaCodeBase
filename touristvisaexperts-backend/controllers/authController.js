@@ -228,7 +228,7 @@ exports.adminLogin = async (req, res) => {
 // Google, then log the client in — or, the first time, create their client account.
 // The client ID is public (it is in the portal's HTML too), so a default is fine.
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID
-  || '255901629118-q32ejsi969n0haqdc2quc0thru3dikce.apps.googleusercontent.com';
+  || '903867212122-oijul2g5f3qiki1ffqadprbhi9blt92b.apps.googleusercontent.com';
 let googleClient;
 
 // Returns the verified token payload ({ sub, email, email_verified, name, ... }) or throws.

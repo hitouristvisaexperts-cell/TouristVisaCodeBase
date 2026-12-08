@@ -9,18 +9,17 @@ import {
   CalendarCheck, MessageSquare, Award,
 } from 'lucide-react'
 
-import destUSA   from '../../assets/dest-usa.jpg'
-import destUK    from '../../assets/dest-uk.jpg'
-import destUAE   from '../../assets/dest-uae.jpg'
+import destUSA from '../../assets/dest-usa.jpg'
+import destUK from '../../assets/dest-uk.jpg'
+import destUAE from '../../assets/dest-uae.jpg'
 
 /* ── Service data ─────────────────────────────────────────────────── */
 const SERVICES = [
   {
     id: 'visa',
-    n: '01',
     title: 'Visa Assistance',
-    tagline: 'One expert, your case, start to finish.',
-    desc: 'A dedicated visa specialist handles everything for you. No agency middlemen, no guesswork — just an expert who owns your case start to finish.',
+    tagline: 'Your visa journey, made simpler.',
+    desc: 'From understanding visa requirements to preparing your application, our team provides personalised guidance and support at every step.',
     color: '#3B82F6',
     colorDark: '#1D4ED8',
     bgFrom: '#0c1a35',
@@ -29,17 +28,16 @@ const SERVICES = [
     badge: 'Expert Assistance',
     badgeIcon: BadgeCheck,
     features: [
-      { icon: FileText,     text: 'Document Review & Checklist' },
-      { icon: Shield,       text: 'Embassy Application Handling' },
-      { icon: Clock,        text: 'Real-Time Application Tracking' },
-      { icon: BadgeCheck,   text: 'Thorough Document Check' },
+      { icon: FileText, text: 'Personalised Document Checklist' },
+      { icon: Shield, text: 'Document Review & Preparation' },
+      { icon: Clock, text: 'Visa Application Assistance' },
+      { icon: BadgeCheck, text: 'Support Until Your Visa Decision' },
     ],
-    stats: [{ val: '100%', label: 'Document Check' }, { val: '1-on-1', label: 'Support' }, { val: 'Experts', label: 'Assigned' }],
+    stats: [{ val: '1-on-1', label: 'Support' }, { val: 'Dedicated', label: 'Specialist' }, { val: 'Clear', label: 'Guidance' }],
     cta: 'Get Visa Help',
   },
   {
     id: 'flight',
-    n: '02',
     title: 'Flight Reservation',
     tagline: 'Verifiable flight reservations for visa applications.',
     desc: 'Get a verified flight reservation for your visa application — tailored for embassy submission without purchasing expensive upfront tickets.',
@@ -48,37 +46,36 @@ const SERVICES = [
     bgFrom: '#1f0e00',
     bgTo: '#160900',
     image: destUAE,
-    badge: 'Fast Delivery',
+    badge: 'Dummy Flight Ticket',
     badgeIcon: Zap,
     features: [
-      { icon: Plane,        text: 'Embassy-Ready Booking' },
-      { icon: Clock,        text: 'Quick Turnaround' },
-      { icon: CalendarCheck,text: 'All Major Airlines' },
+      { icon: Plane, text: 'Embassy-Ready Booking' },
+      { icon: Clock, text: 'Quick Turnaround' },
+      { icon: CalendarCheck, text: 'All Major Airlines' },
       { icon: CheckCircle2, text: 'No Payment Upfront' },
     ],
-    stats: [{ val: 'Fast', label: 'Delivery' }, { val: '100%', label: 'Verifiable' }, { val: '500+', label: 'Airlines' }],
+    stats: [{ val: 'Dummy ', label: 'Flight Ticket' }, { val: 'Flight Reservation', label: 'Assistance' }],
     cta: 'Book Ticket Now',
   },
   {
     id: 'consult',
-    n: '03',
     title: 'Consultation',
     tagline: 'One-on-one expert session tailored to your trip.',
-    desc: 'Get a dedicated 30-minute session with a certified visa expert. Your ₹999 fee is fully credited back when you book a full service.',
+    desc: 'Get a dedicated 15-minute, one-to-one paid session with a visa assistance specialist.',
     color: '#8B5CF6',
     colorDark: '#6D28D9',
     bgFrom: '#0d0a1f',
     bgTo: '#080612',
     image: destUK,
-    badge: 'Fee Credited Back',
+    badge: '',
     badgeIcon: Award,
     features: [
-      { icon: Users,        text: '1-on-1 Dedicated Session' },
-      { icon: MessageSquare,text: 'Personalised Advice' },
-      { icon: Star,         text: '30-Minute Deep Dive' },
-      { icon: CheckCircle2, text: '₹999 — Fee Credited Back' },
+      { icon: Users, text: '1-on-1 Dedicated Session' },
+      { icon: MessageSquare, text: 'Personalised Advice' },
+      { icon: Star, text: '15-Minute Deep Dive' },
+      { icon: CheckCircle2, text: '₹999 + GST' },
     ],
-    stats: [{ val: '30m', label: 'Session' }, { val: '₹999', label: 'Starting' }, { val: '100%', label: 'Credited' }],
+    stats: [{ val: '15m', label: 'Session' }, { val: '₹999', label: 'Plus GST' }],
     cta: 'Book a Session',
   },
 ]
@@ -93,8 +90,8 @@ function ServiceCard({ s, index }: { s: typeof SERVICES[0]; index: number }) {
   const mouseY = useMotionValue(0)
   const rotateX = useTransform(mouseY, [-0.5, 0.5], [6, -6])
   const rotateY = useTransform(mouseX, [-0.5, 0.5], [-6, 6])
-  const glowX   = useTransform(mouseX, [-0.5, 0.5], ['20%', '80%'])
-  const glowY   = useTransform(mouseY, [-0.5, 0.5], ['20%', '80%'])
+  const glowX = useTransform(mouseX, [-0.5, 0.5], ['20%', '80%'])
+  const glowY = useTransform(mouseY, [-0.5, 0.5], ['20%', '80%'])
 
   const isTouchDevice = typeof window !== 'undefined' && window.matchMedia('(hover: none)').matches
 
@@ -109,8 +106,8 @@ function ServiceCard({ s, index }: { s: typeof SERVICES[0]; index: number }) {
   }
 
   const handleCta = () => {
-    if (s.id === 'visa')    return openVisaAssistance()
-    if (s.id === 'flight')  return openFlightReservation()
+    if (s.id === 'visa') return openVisaAssistance()
+    if (s.id === 'flight') return openFlightReservation()
     if (s.id === 'consult') return openConsultation()
     toast.success(`${s.title} — let's get started!`)
   }
@@ -177,19 +174,21 @@ function ServiceCard({ s, index }: { s: typeof SERVICES[0]; index: number }) {
 
         {/* Top row */}
         <div className="flex items-center justify-between mb-6">
-          <span
+          {/* <span
             className="text-[10px] font-black uppercase tracking-widest px-3 py-1.5 rounded-full border"
             style={{ color: s.color, borderColor: `${s.color}40`, background: `${s.color}12` }}
           >
             {s.n} / 03
-          </span>
-          <div
-            className="flex items-center gap-1.5 text-[11px] font-bold px-3 py-1.5 rounded-full border"
-            style={{ color: s.color, borderColor: `${s.color}35`, background: `${s.color}10` }}
-          >
-            <BadgeIconComp size={12} />
-            {s.badge}
-          </div>
+          </span> */}
+          {s.badge && (
+            <div
+              className="flex items-center gap-1.5 text-[11px] font-bold px-3 py-1.5 rounded-full border"
+              style={{ color: s.color, borderColor: `${s.color}35`, background: `${s.color}10` }}
+            >
+              <BadgeIconComp size={12} />
+              {s.badge}
+            </div>
+          )}
         </div>
 
         {/* Visual icon area */}
@@ -204,9 +203,9 @@ function ServiceCard({ s, index }: { s: typeof SERVICES[0]; index: number }) {
             className="absolute inset-[-8px] rounded-[20px] opacity-0 group-hover:opacity-100 transition-opacity duration-500"
             style={{ background: `radial-gradient(circle, ${s.color}20, transparent 70%)` }}
           />
-          {s.id === 'visa'   && <Shield   size={36} style={{ color: s.color }} />}
-          {s.id === 'flight' && <Plane    size={36} style={{ color: s.color }} />}
-          {s.id === 'consult'&& <Headphones size={36} style={{ color: s.color }} />}
+          {s.id === 'visa' && <Shield size={36} style={{ color: s.color }} />}
+          {s.id === 'flight' && <Plane size={36} style={{ color: s.color }} />}
+          {s.id === 'consult' && <Headphones size={36} style={{ color: s.color }} />}
 
           {/* Floating stat bubble */}
           <motion.div
@@ -247,15 +246,15 @@ function ServiceCard({ s, index }: { s: typeof SERVICES[0]; index: number }) {
         </div>
 
         {/* Stats row */}
-        <div className="flex gap-3 mb-6">
+        <div className="flex gap-2 mb-6">
           {s.stats.map(({ val, label }) => (
             <div
               key={label}
-              className="flex-1 rounded-xl p-2.5 text-center border"
+              className="flex-1 rounded-xl px-2 py-1.5 text-center border flex flex-col justify-center"
               style={{ background: `${s.color}0e`, borderColor: `${s.color}25` }}
             >
-              <p className="text-base font-black text-white leading-none">{val}</p>
-              <p className="text-[10px] text-white/40 font-semibold mt-0.5">{label}</p>
+              <p className="text-xs sm:text-[13px] font-black text-white leading-tight">{val}</p>
+              <p className="text-[9.5px] text-white/40 font-semibold mt-0.5">{label}</p>
             </div>
           ))}
         </div>
@@ -298,13 +297,12 @@ export const Services = () => (
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
         transition={{ duration: 0.55, delay: 0.3 }}
-        className="mt-12 grid grid-cols-2 sm:grid-cols-4 gap-4"
+        className="mt-12 grid grid-cols-1 sm:grid-cols-3 gap-4"
       >
         {[
-          { icon: Shield,     color: '#22C55E', label: '100% Secure',        sub: 'Bank-grade data protection' },
-          { icon: BadgeCheck, color: '#3B82F6', label: 'Expert Guidance',    sub: 'Certified visa specialists' },
-          { icon: Zap,        color: '#F97316', label: 'Fast & Reliable',    sub: 'Your success is our commitment' },
-          { icon: Users,      color: '#8B5CF6', label: 'Trusted Worldwide',  sub: 'Happy travelers everywhere' },
+          { icon: Shield, color: '#22C55E', label: 'Responsible Handling of Your Information', sub: 'Used only to deliver our services' },
+          { icon: BadgeCheck, color: '#3B82F6', label: 'Expert Guidance', sub: 'Visa assistance specialists' },
+          { icon: Zap, color: '#F97316', label: 'Clear Guidance', sub: 'Step-by-step application support' },
         ].map(({ icon: Icon, color, label, sub }) => (
           <div
             key={label}

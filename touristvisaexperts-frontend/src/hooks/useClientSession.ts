@@ -15,7 +15,7 @@ export function useClientSession() {
       const stored = localStorage.getItem('fv_user')
       if (stored) {
         const parsed = JSON.parse(stored)
-        return parsed?.role === 'client' ? parsed : null
+        return parsed?.name ? parsed : null
       }
     } catch {}
     return null
@@ -26,12 +26,14 @@ export function useClientSession() {
     let cancelled = false
 
     const check = () => {
-      fetch(`${API}/auth/me`, { credentials: 'include' })
+      let token = ''
+      try { token = localStorage.getItem('fv_token') || '' } catch {}
+      const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {}
+      fetch(`${API}/auth/me`, { credentials: 'include', headers })
         .then(r => (r.ok ? r.json() : null))
         .then(data => {
           if (cancelled) return
-          const role = data?.user?.role
-          setUser(role === 'client' ? data.user : null)
+          setUser(data?.user?.name ? data.user : null)
         })
         .catch(() => { if (!cancelled) setUser(null) })
         .finally(() => { if (!cancelled) setLoading(false) })

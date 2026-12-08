@@ -161,7 +161,7 @@ export default function DestinationShowcase() {
               </p>
               <h3 className="text-2xl font-black text-white mb-1.5">Managing Everything Yourself.</h3>
               <p className="text-sm text-zinc-400 mb-6 leading-relaxed">
-                Doing it on your own can be confusing, time-consuming, and may lead to avoidable mistakes.
+                Doing it on your own can be confusing.
               </p>
             </div>
 

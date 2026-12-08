@@ -29,7 +29,6 @@ const FAQS = [
   { q: 'Will you guarantee visa approval?', a: 'No one can guarantee a visa — the decision always rests with the embassy. We give you the best possible chance by addressing every concern from your refusal.' },
   { q: 'What documents should I share?', a: 'Your refusal letter, the documents from your previous application, current bank statements, proof of employment or business, and anything else your specialist asks for.' },
   { q: "What if I don't have the refusal letter?", a: 'We can still help. We review your original application details and rebuild the file based on the most likely reasons for refusal for your destination.' },
-  { q: 'How does the cashback work?', a: 'When your case concludes and you share an honest video review of your journey with our team, we credit the cashback directly to your account. Terms & conditions apply.' },
 ]
 const TABS = [
   { id: 'rv-process', label: 'Our Process' },
@@ -94,12 +93,14 @@ export default function RejectedVisaPage() {
               <ShieldCheck className="h-3.5 w-3.5" /> Visa Rejection Support
             </span>
             <h1 className="mt-5 text-[40px] font-black leading-[1.05] tracking-tight text-[#0A1F44] sm:text-6xl">
-              Visa Rejected?
-              <span className="mt-1 block text-orange-500">Let's Rebuild It Right.</span>
+              Visa Refused?
+              <span className="mt-1 block text-orange-500">Understand Your Next Steps.</span>
             </h1>
             <p className="mt-5 max-w-lg text-[16px] leading-relaxed text-[#0A1F44]/80 sm:text-[17px]">
-              A specialist-led visa reapplication service designed to understand your refusal, identify the gaps,
-              rebuild your application and prepare you for a stronger submission.
+              A visa refusal does not necessarily mean that you cannot apply again. We help applicants understand their previous refusal, identify potential gaps in their documentation and prepare a structured approach to a new application, where appropriate.
+            </p>
+            <p className="mt-3 max-w-lg text-[14.5px] leading-relaxed text-[#0A1F44]/75">
+              We assist with reviewing refusal reasons, organising supporting documents and preparing a revised application strategy. Every application is assessed independently by the relevant authority, and approval cannot be guaranteed.
             </p>
             {/* Phones: the card opens in a sheet */}
             <div className="mt-7 lg:hidden">

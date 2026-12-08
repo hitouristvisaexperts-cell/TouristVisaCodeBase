@@ -30,7 +30,7 @@ const PLAN = {
   guarantee: {
     title: 'Guarantee Re-application', sub: 'Expert support with service-fee protection', label: 'Guarantee package',
     Icon: ShieldCheck, header: 'from-green-600 to-green-700', accent: 'text-green-700', btn: 'bg-green-700 hover:bg-green-800 shadow-[0_8px_22px_rgba(21,128,61,0.3)]',
-    included: ['Everything in Specialist plan', 'Priority senior specialist', 'Unlimited document revisions', '24/7 expert support', '100% service-fee refund on eligible refusals'],
+    included: ['Everything in Specialist plan', 'Priority senior specialist', 'Unlimited document revisions', '100% service-fee refund on eligible refusals'],
   },
 } as const
 
@@ -77,7 +77,8 @@ export function ReapplyPlanCard({ plan = 'specialist', onPlanChange, initialCoun
   }, [])
 
   const price = reapplyPlanPriceInr(plan)
-  const cbAmount = cashback.enabled ? cashback.amount : 0
+  const cbAmount = 0
+  void cashback
   const others = REAPPLICATION_COUNTRIES.filter(c => c !== 'Schengen' && !MAIN_COUNTRIES.includes(c)).sort()
   const fromFlag = FROM_OPTIONS.find(o => o.label === from)?.code || 'un'
 

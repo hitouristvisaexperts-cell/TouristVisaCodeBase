@@ -5,14 +5,15 @@ import { useNavigation } from '../context/NavigationContext'
 import { useClientSession } from '../hooks/useClientSession'
 import { CountryCodeSelect, withDialCode } from '../components/site/CountryCodeSelect'
 import { nameError, isValidEmail, phoneError, dialCodeFor, cleanPhone, phoneMaxDigits } from '../lib/validate'
-import { visaPriceInr, gstBreakdown, formatInr, PRICES, isReapplicationCountry } from '../lib/pricing'
+import { visaPriceInr, gstBreakdown, addGst, formatInr, PRICES, isReapplicationCountry } from '../lib/pricing'
 import { goToPortal } from '../lib/portal'
+import { downloadPaymentReceiptPdf } from '../lib/receiptPdf'
 import checkoutBg from '../assets/checkout-bg.jpg'
 import {
   ArrowLeft, CheckCircle2, Info, Shield, Plane,
   Globe, ChevronDown, ChevronUp, AlertCircle, ArrowRight,
   FileText, Mail, Building2, Hotel, Umbrella, FolderOpen,
-  Wallet, Search, Target, Users, Gift, X,
+  Wallet, Search, Target, Users, Gift, X, Download,
 } from 'lucide-react'
 
 /* ─── Data ─────────────────────────────────────────── */
@@ -122,6 +123,7 @@ export default function CheckoutPage({ visaCountry, fromCountry, initialTravelle
   const [showImportant, setShowImportant] = useState(false)
   const [dataProtectionAgreed, setDataProtectionAgreed] = useState(false)
   const [termsRefundAgreed, setTermsRefundAgreed] = useState(false)
+  const [policyModal, setPolicyModal] = useState<'dataProtection' | 'termsRefund' | null>(null)
   // null = not answered, false = first-time, true = rejected before.
   // The re-application package is offered only for the countries the client listed (Schengen, UK, USA, Canada, Australia, NZ).
   const specialistAvailable = isReapplicationCountry(visaCountry)
@@ -131,10 +133,10 @@ export default function CheckoutPage({ visaCountry, fromCountry, initialTravelle
   void initialPreviouslyRejected
   const [rejectionTier] = useState<'standard' | 'guarantee' | null>(rejectedTierIn)
 
-  /* ── Pricing: every customer pays in INR (Razorpay); prices come from the admin portal ── */
-  const FIRST_TIME_PRICE = visaPriceInr(visaCountry) // GST inclusive
-  // GST inclusive, per person — Specialist, or Guarantee when coming from the Refund Guarantee page
-  const REAPPLICATION_PRICE = rejectionTier === 'guarantee' ? PRICES.reapplicationGuarantee : PRICES.reapplication
+  /* ── Pricing: every customer pays in INR (Razorpay); 18% GST is added on top of admin base prices ── */
+  const FIRST_TIME_PRICE = addGst(visaPriceInr(visaCountry)).total
+  // Per person (incl. 18% GST) — Specialist, or Guarantee when coming from the Refund Guarantee page
+  const REAPPLICATION_PRICE = addGst(rejectionTier === 'guarantee' ? PRICES.reapplicationGuarantee : PRICES.reapplication).total
   const isIndia = true as boolean // always the Razorpay (INR) path; Stripe path kept but unused
 
   const [finalAmount, setFinalAmount] = useState(() =>
@@ -430,13 +432,29 @@ export default function CheckoutPage({ visaCountry, fromCountry, initialTravelle
                 </div>
               ))}
             </div>
-            <button
-              onClick={() => goToPortal()}
-              className="w-full py-3.5 bg-orange-500 hover:bg-orange-600 text-white font-black text-sm rounded-xl transition-all hover:-translate-y-0.5 active:translate-y-0"
-              style={{ boxShadow: '0 8px 24px rgba(249,115,22,0.35)' }}
-            >
-              Access Your Portal →
-            </button>
+            <div className="flex flex-col gap-3">
+              <button
+                type="button"
+                onClick={() => downloadPaymentReceiptPdf({
+                  customerName: form.name.trim() || 'Customer',
+                  customerEmail: paidEmail || form.email.trim(),
+                  service: `${visaCountry} Visa Assistance — ${cardTitle}`,
+                  details: `${totalApplicants} applicant${totalApplicants > 1 ? 's' : ''}`,
+                  totalPaidInr: finalAmount,
+                })}
+                className="w-full py-3 bg-slate-100 hover:bg-slate-200 text-[#0A1628] font-bold text-sm rounded-xl border border-slate-200 transition-all inline-flex items-center justify-center gap-2"
+              >
+                <Download className="w-4 h-4 text-orange-500" />
+                Download Receipt (PDF)
+              </button>
+              <button
+                onClick={() => goToPortal()}
+                className="w-full py-3.5 bg-orange-500 hover:bg-orange-600 text-white font-black text-sm rounded-xl transition-all hover:-translate-y-0.5 active:translate-y-0"
+                style={{ boxShadow: '0 8px 24px rgba(249,115,22,0.35)' }}
+              >
+                Access Your Portal →
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -632,7 +650,7 @@ export default function CheckoutPage({ visaCountry, fromCountry, initialTravelle
                   <CountryCodeSelect value={phoneCode} onChange={c => { setPhoneCode(c); set('phone', cleanPhone(c, form.phone)) }} className="pl-3.5 pr-2.5 py-2.5 text-slate-700 border-r border-slate-200" />
                   <input
                     type="tel"
-                    placeholder="98765 43210"
+                    placeholder="Enter your mobile number"
                     autoComplete="tel-national"
                     inputMode="numeric"
                     maxLength={phoneMaxDigits(phoneCode)}
@@ -952,8 +970,16 @@ export default function CheckoutPage({ visaCountry, fromCountry, initialTravelle
                       <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
                     )}
                   </div>
-                  <input type="checkbox" className="sr-only" checked={dataProtectionAgreed} onChange={() => setDataProtectionAgreed(v => !v)} />
-                  <span className="text-[12.5px] leading-snug text-slate-600">I have read and understood the <strong className="text-[#0A1628]">Data Protection &amp; Processing</strong> information (<a href="/privacy" target="_blank" rel="noreferrer" className="text-blue-700 underline">Privacy Policy</a>).</span>
+                  <input
+                    type="checkbox"
+                    className="sr-only"
+                    checked={dataProtectionAgreed}
+                    onChange={() => {
+                      if (dataProtectionAgreed) setDataProtectionAgreed(false)
+                      else setPolicyModal('dataProtection')
+                    }}
+                  />
+                  <span className="text-[12.5px] leading-snug text-slate-600">I have read and understood the <strong className="text-[#0A1628]">Data Protection &amp; Processing</strong> information (<a href="/privacy" target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()} className="text-blue-700 underline">Privacy Policy</a>).</span>
                 </label>
                 <label className="flex items-start gap-2.5 cursor-pointer">
                   <div className={`mt-0.5 flex h-4 w-4 flex-shrink-0 items-center justify-center rounded border-2 transition-all ${termsRefundAgreed ? 'border-orange-500 bg-orange-500' : 'border-slate-300 bg-white'}`}>
@@ -961,8 +987,16 @@ export default function CheckoutPage({ visaCountry, fromCountry, initialTravelle
                       <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
                     )}
                   </div>
-                  <input type="checkbox" className="sr-only" checked={termsRefundAgreed} onChange={() => setTermsRefundAgreed(v => !v)} />
-                  <span className="text-[12.5px] leading-snug text-slate-600">I have read and agree to the <a href="/terms" target="_blank" rel="noreferrer" className="font-semibold text-blue-700 underline">Terms &amp; Conditions</a> and <a href="/refund-policy" target="_blank" rel="noreferrer" className="font-semibold text-blue-700 underline">Refund Policy</a>.</span>
+                  <input
+                    type="checkbox"
+                    className="sr-only"
+                    checked={termsRefundAgreed}
+                    onChange={() => {
+                      if (termsRefundAgreed) setTermsRefundAgreed(false)
+                      else setPolicyModal('termsRefund')
+                    }}
+                  />
+                  <span className="text-[12.5px] leading-snug text-slate-600">I have read and agree to the <a href="/terms" target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()} className="font-semibold text-blue-700 underline">Terms &amp; Conditions</a> and <a href="/refund-policy" target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()} className="font-semibold text-blue-700 underline">Refund Policy</a>.</span>
                 </label>
               </div>
           </div>
@@ -1067,6 +1101,94 @@ export default function CheckoutPage({ visaCountry, fromCountry, initialTravelle
           </div>
         )
       })()}
+
+      {/* ── Policy Agreement Popup Modal (must review before checkbox is ticked) ── */}
+      {policyModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+          onClick={() => setPolicyModal(null)}
+        >
+          <div
+            className="relative w-full max-w-lg rounded-3xl bg-white shadow-2xl overflow-hidden flex flex-col max-h-[85vh]"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 bg-[#0A1628] px-6 py-4 text-white">
+              <div className="flex items-center gap-2.5">
+                <Shield className="h-5 w-5 text-orange-400 shrink-0" />
+                <h3 className="text-base font-black">
+                  {policyModal === 'dataProtection'
+                    ? 'Data Protection & Privacy Policy'
+                    : 'Terms & Conditions & Refund Policy'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPolicyModal(null)}
+                aria-label="Close policy popup"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="overflow-y-auto px-6 py-5 space-y-4 text-sm text-slate-600 leading-relaxed">
+              {policyModal === 'dataProtection' ? (
+                <>
+                  <p className="font-semibold text-slate-900">{DATA_PROTECTION_TEXT}</p>
+                  <ul className="list-disc pl-5 space-y-2 text-[13px]">
+                    <li>Your personal details, passport copies, and supporting documents are used strictly to prepare and assist with your visa application.</li>
+                    <li>Data may be processed by authorized Tourist Visa Experts specialists in the UK and India under equivalent data-protection safeguards.</li>
+                    <li>Information is retained only as described in our Data Retention Policy and is never sold to third parties.</li>
+                  </ul>
+                  <p className="text-xs text-slate-500 pt-1">
+                    Read full details:{' '}
+                    <a href="/privacy" target="_blank" rel="noreferrer" className="font-semibold text-blue-700 underline">Privacy Policy</a>
+                    {' · '}
+                    <a href="/data-retention" target="_blank" rel="noreferrer" className="font-semibold text-blue-700 underline">Data Retention Policy</a>
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="font-semibold text-slate-900">{TERMS_REFUND_TEXT}</p>
+                  <ul className="list-disc pl-5 space-y-2 text-[13px]">
+                    <li>All service payments are strictly non-refundable once made, except where covered by the 100% Refund Guarantee plan upon visa refusal.</li>
+                    <li>Once booked, embassy appointments cannot be rescheduled; any change requires a new booking and payment.</li>
+                    <li>Embassy appointment fees, visa fees, and travel insurance charges are paid separately by the applicant.</li>
+                    <li>Final visa approval and processing timelines are solely at the discretion of the respective embassy or consulate.</li>
+                  </ul>
+                  <p className="text-xs text-slate-500 pt-1">
+                    Read full details:{' '}
+                    <a href="/terms" target="_blank" rel="noreferrer" className="font-semibold text-blue-700 underline">Terms &amp; Conditions</a>
+                    {' · '}
+                    <a href="/refund-policy" target="_blank" rel="noreferrer" className="font-semibold text-blue-700 underline">Refund Policy</a>
+                  </p>
+                </>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-3 border-t border-slate-100 bg-slate-50 px-6 py-4">
+              <button
+                type="button"
+                onClick={() => setPolicyModal(null)}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-100 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (policyModal === 'dataProtection') setDataProtectionAgreed(true)
+                  else setTermsRefundAgreed(true)
+                  setPolicyModal(null)
+                }}
+                className="rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-black text-white shadow-sm hover:bg-orange-600 transition-colors"
+              >
+                I Have Read &amp; Accept
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   )

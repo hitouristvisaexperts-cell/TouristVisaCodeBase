@@ -68,7 +68,7 @@ export const FALLBACK_ARTICLES = [
   <li>Incomplete documentation</li>
 </ul>
 
-<blockquote>Need expert help with your US visa application? Our experienced team has helped hundreds of Indian applicants secure their US visa. <strong>Book a free consultation today.</strong></blockquote>
+<blockquote>Need help with your US visa application? <strong>Book a consultation.</strong></blockquote>
 `,
   },
   {
@@ -117,7 +117,7 @@ export const FALLBACK_ARTICLES = [
 <h2>Canada Visa for Indian Citizens</h2>
 <p>Indian citizens need a <strong>Temporary Resident Visa (TRV)</strong> to visit Canada. Our expert team can guide you through your Canadian visa application from start to finish.</p>
 
-<blockquote>Planning a Canada trip? Let Travel Tourist Visa Expert handle your visa — so you can focus on packing!</blockquote>
+<blockquote>Planning a Canada trip? Let Tourist Visa Experts help with your visa application.</blockquote>
 `,
   },
   {
@@ -172,7 +172,7 @@ export const FALLBACK_ARTICLES = [
   <li>Do not overstay your visa — this results in a ban from Australia</li>
 </ul>
 
-<blockquote>Our team has a 97% success rate for Australian tourist visa applications. Let us prepare your file so your application gets approved the first time.</blockquote>
+<blockquote>Need help preparing your application? Book a consultation.</blockquote>
 `,
   },
   {
@@ -234,7 +234,7 @@ export const FALLBACK_ARTICLES = [
   <li>Best time to visit: October to April (temperatures 20–30°C)</li>
 </ul>
 
-<blockquote>Getting a UAE visa is simple, but getting it right the first time matters. Our team processes UAE visas in as little as 48 hours. Contact us today!</blockquote>
+<blockquote>Need help with your UAE visa application? Contact us.</blockquote>
 `,
   },
 ]

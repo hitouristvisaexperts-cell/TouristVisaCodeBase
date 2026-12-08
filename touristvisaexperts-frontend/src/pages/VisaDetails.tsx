@@ -5,7 +5,7 @@ import { Highlighter } from '@/components/ui/highlighter'
 import { DocumentCarousel } from '../components/site/DocumentCarousel'
 import Navbar from '../components/Navbar'
 import { VdPassportReviews } from '../components/site/VdPassportReviews'
-import { visaPriceInr, formatInr, gstBreakdown, isReapplicationCountry } from '../lib/pricing'
+import { visaPriceInr, formatInr, addGst, isReapplicationCountry } from '../lib/pricing'
 import { JourneyPopup } from '../components/site/JourneyPopup'
 import { Footer } from '../components/site/Footer'
 import { useNavigation } from '../context/NavigationContext'
@@ -29,21 +29,21 @@ import {
 const VISA_INFO: Record<string, {
   processing: string; validity: string; type: string; entries: string; maxStay: string
 }> = {
-  USA:           { processing: '3–5 Days',   validity: '10 Years',  type: 'B1/B2 Tourist Visa',       entries: 'Multiple', maxStay: '180 Days' },
-  UK:            { processing: '15–20 Days', validity: '10 Years',  type: 'Standard Visitor Visa',     entries: 'Multiple', maxStay: '6 Months' },
-  Canada:        { processing: '20–30 Days', validity: '10 Years',  type: 'Temporary Resident Visa',   entries: 'Multiple', maxStay: '6 Months' },
-  Australia:     { processing: '15–30 Days', validity: '12 Months', type: 'Tourist Visa (600)',         entries: 'Multiple', maxStay: '3 Months' },
-  Schengen:      { processing: '15 Days',    validity: '5 Years',   type: 'Schengen Tourist Visa',     entries: 'Multiple', maxStay: 'As Applied' },
-  UAE:           { processing: '3–5 Days',   validity: '30 Days',   type: 'Tourist Visa',              entries: 'Single',   maxStay: '30 Days'  },
-  Singapore:     { processing: '3–5 Days',   validity: '2 Years',   type: 'Tourist Visa',              entries: 'Single',   maxStay: '30 Days'  },
-  Japan:         { processing: '5–7 Days',   validity: '10 Years',  type: 'Tourist Visa',              entries: 'Multiple', maxStay: '15 Days'  },
-  'New Zealand': { processing: '20–30 Days', validity: '5 Years',   type: 'Visitor Visa',              entries: 'Multiple', maxStay: '3 Months' },
-  Germany:       { processing: '15 Days',    validity: '5 Years',   type: 'Schengen Visa (Type C)',    entries: 'Multiple', maxStay: '90 Days'  },
-  France:        { processing: '15 Days',    validity: '5 Years',   type: 'Schengen Visa (Type C)',    entries: 'Multiple', maxStay: '90 Days'  },
-  Italy:         { processing: '15 Days',    validity: '5 Years',   type: 'Schengen Visa (Type C)',    entries: 'Multiple', maxStay: '90 Days'  },
-  Spain:         { processing: '15 Days',    validity: '5 Years',   type: 'Schengen Visa (Type C)',    entries: 'Multiple', maxStay: '90 Days'  },
-  Netherlands:   { processing: '15 Days',    validity: '5 Years',   type: 'Schengen Visa (Type C)',    entries: 'Multiple', maxStay: '90 Days'  },
-  Turkey:        { processing: '1–3 Days',   validity: '180 Days',  type: 'e-Visa',                    entries: 'Multiple', maxStay: '30 Days'  },
+  USA: { processing: '3–5 Days', validity: '10 Years', type: 'B1/B2 Tourist Visa', entries: 'Multiple', maxStay: '180 Days' },
+  UK: { processing: '15–20 Days', validity: '10 Years', type: 'Standard Visitor Visa', entries: 'Multiple', maxStay: '6 Months' },
+  Canada: { processing: '20–30 Days', validity: '10 Years', type: 'Temporary Resident Visa', entries: 'Multiple', maxStay: '6 Months' },
+  Australia: { processing: '15–30 Days', validity: '12 Months', type: 'Tourist Visa (600)', entries: 'Multiple', maxStay: '3 Months' },
+  Schengen: { processing: '15 Days', validity: '5 Years', type: 'Schengen Tourist Visa', entries: 'Multiple', maxStay: 'As Applied' },
+  UAE: { processing: '3–5 Days', validity: '30 Days', type: 'Tourist Visa', entries: 'Single', maxStay: '30 Days' },
+  Singapore: { processing: '3–5 Days', validity: '2 Years', type: 'Tourist Visa', entries: 'Single', maxStay: '30 Days' },
+  Japan: { processing: '5–7 Days', validity: '10 Years', type: 'Tourist Visa', entries: 'Multiple', maxStay: '15 Days' },
+  'New Zealand': { processing: '20–30 Days', validity: '5 Years', type: 'Visitor Visa', entries: 'Multiple', maxStay: '3 Months' },
+  Germany: { processing: '15 Days', validity: '5 Years', type: 'Schengen Visa (Type C)', entries: 'Multiple', maxStay: '90 Days' },
+  France: { processing: '15 Days', validity: '5 Years', type: 'Schengen Visa (Type C)', entries: 'Multiple', maxStay: '90 Days' },
+  Italy: { processing: '15 Days', validity: '5 Years', type: 'Schengen Visa (Type C)', entries: 'Multiple', maxStay: '90 Days' },
+  Spain: { processing: '15 Days', validity: '5 Years', type: 'Schengen Visa (Type C)', entries: 'Multiple', maxStay: '90 Days' },
+  Netherlands: { processing: '15 Days', validity: '5 Years', type: 'Schengen Visa (Type C)', entries: 'Multiple', maxStay: '90 Days' },
+  Turkey: { processing: '1–3 Days', validity: '180 Days', type: 'e-Visa', entries: 'Multiple', maxStay: '30 Days' },
 }
 
 
@@ -51,31 +51,31 @@ const flagSrc = (code: string) => `https://flagcdn.com/w40/${code}.png`
 
 
 const DOCUMENTS = [
-  { icon: FileText,      name: 'Application Form',              color: '#2563EB', bg: '#EFF6FF', optional: false },
-  { icon: BookOpen,      name: 'Valid Passport (6+ months)',    color: '#2563EB', bg: '#EFF6FF', optional: false },
-  { icon: Camera,        name: 'Passport-size Photos',          color: '#8B5CF6', bg: '#F5F3FF', optional: false },
-  { icon: Mail,          name: 'Cover Letter',                  color: '#F97316', bg: '#FFF7ED', optional: false },
-  { icon: MapPin,        name: 'Travel Itinerary',              color: '#F97316', bg: '#FFF7ED', optional: false },
-  { icon: Building2,     name: 'Accommodation Proof',           color: '#0EA5E9', bg: '#F0F9FF', optional: false },
-  { icon: Shield,        name: 'Travel Insurance',              color: '#22C55E', bg: '#F0FDF4', optional: false },
-  { icon: CreditCard,    name: 'Bank Statements (3 months)',    color: '#22C55E', bg: '#F0FDF4', optional: false },
-  { icon: Briefcase,     name: 'Employment / Business Proof',   color: '#8B5CF6', bg: '#F5F3FF', optional: false },
-  { icon: GraduationCap, name: 'Academic / Enrollment Letter',  color: '#F97316', bg: '#FFF7ED', optional: true  },
-  { icon: Users,         name: 'Civil Status Documents',        color: '#EC4899', bg: '#FDF2F8', optional: true  },
-  { icon: FileCheck,     name: 'Birth Certificate',             color: '#EC4899', bg: '#FDF2F8', optional: true  },
-  { icon: Heart,         name: 'Parental Consent (for minors)', color: '#EC4899', bg: '#FDF2F8', optional: true  },
-  { icon: Inbox,         name: 'Sponsorship Letter',            color: '#0EA5E9', bg: '#F0F9FF', optional: true  },
-  { icon: FileText,      name: 'NOC from Employer',             color: '#0EA5E9', bg: '#F0F9FF', optional: true  },
-  { icon: BookOpen,      name: 'Proof of Legal Residence',      color: '#8B5CF6', bg: '#F5F3FF', optional: true  },
-  { icon: Shield,        name: 'Residence Permit / Visa',       color: '#8B5CF6', bg: '#F5F3FF', optional: true  },
+  { icon: FileText, name: 'Application Form', color: '#2563EB', bg: '#EFF6FF', optional: false },
+  { icon: BookOpen, name: 'Valid Passport (6+ months)', color: '#2563EB', bg: '#EFF6FF', optional: false },
+  { icon: Camera, name: 'Passport-size Photos', color: '#8B5CF6', bg: '#F5F3FF', optional: false },
+  { icon: Mail, name: 'Cover Letter', color: '#F97316', bg: '#FFF7ED', optional: false },
+  { icon: MapPin, name: 'Travel Itinerary', color: '#F97316', bg: '#FFF7ED', optional: false },
+  { icon: Building2, name: 'Accommodation Proof', color: '#0EA5E9', bg: '#F0F9FF', optional: false },
+  { icon: Shield, name: 'Travel Insurance', color: '#22C55E', bg: '#F0FDF4', optional: false },
+  { icon: CreditCard, name: 'Bank Statements (3 months)', color: '#22C55E', bg: '#F0FDF4', optional: false },
+  { icon: Briefcase, name: 'Employment / Business Proof', color: '#8B5CF6', bg: '#F5F3FF', optional: false },
+  { icon: GraduationCap, name: 'Academic / Enrollment Letter', color: '#F97316', bg: '#FFF7ED', optional: true },
+  { icon: Users, name: 'Civil Status Documents', color: '#EC4899', bg: '#FDF2F8', optional: true },
+  { icon: FileCheck, name: 'Birth Certificate', color: '#EC4899', bg: '#FDF2F8', optional: true },
+  { icon: Heart, name: 'Parental Consent (for minors)', color: '#EC4899', bg: '#FDF2F8', optional: true },
+  { icon: Inbox, name: 'Sponsorship Letter', color: '#0EA5E9', bg: '#F0F9FF', optional: true },
+  { icon: FileText, name: 'NOC from Employer', color: '#0EA5E9', bg: '#F0F9FF', optional: true },
+  { icon: BookOpen, name: 'Proof of Legal Residence', color: '#8B5CF6', bg: '#F5F3FF', optional: true },
+  { icon: Shield, name: 'Residence Permit / Visa', color: '#8B5CF6', bg: '#F5F3FF', optional: true },
 ]
 
 // Documents NOT needed for some destinations (client list, Oct 2026)
 const DOC_EXCLUDE: Record<string, string[]> = {
-  UK:            ['Passport-size Photos', 'Travel Insurance'],
-  USA:           ['Accommodation Proof', 'Passport-size Photos', 'Travel Insurance'],
+  UK: ['Passport-size Photos', 'Travel Insurance'],
+  USA: ['Accommodation Proof', 'Passport-size Photos', 'Travel Insurance'],
   'New Zealand': ['Accommodation Proof', 'Travel Insurance'],
-  Australia:     ['Travel Insurance', 'Valid Passport (6+ months)', 'Passport-size Photos', 'Accommodation Proof'],
+  Australia: ['Travel Insurance', 'Valid Passport (6+ months)', 'Passport-size Photos', 'Accommodation Proof'],
 }
 const docsFor = (country: string) => DOCUMENTS.filter(d => !(DOC_EXCLUDE[country] || []).includes(d.name))
 // Same exclusions in the document slideshow, which uses shorter labels
@@ -103,11 +103,11 @@ function getPrice(to: string) {
 }
 
 const FROM_OPTIONS = [
-  { label: 'India',  flag: '🇮🇳', code: 'in' },
-  { label: 'UK',     flag: '🇬🇧', code: 'gb' },
-  { label: 'USA',    flag: '🇺🇸', code: 'us' },
+  { label: 'India', flag: '🇮🇳', code: 'in' },
+  { label: 'UK', flag: '🇬🇧', code: 'gb' },
+  { label: 'USA', flag: '🇺🇸', code: 'us' },
   { label: 'Europe', flag: '🇪🇺', code: 'eu' },
-  { label: 'Other',  flag: '🌍',  code: 'xx' },
+  { label: 'Other', flag: '🌍', code: 'xx' },
 ]
 
 const FlagByCode = ({ code, w = 26 }: { code: string; w?: number }) => (
@@ -131,10 +131,10 @@ interface FormProps {
 
 function BookingForm({ to, toFlag: _toFlag, initFrom, initFromFlag }: FormProps) {
   const { openCheckout, openRejectedVisa } = useNavigation()
-  const [selFrom, setSelFrom]           = useState(initFrom)
-  const [_selFromFlag, setSelFromFlag]  = useState(initFromFlag)
-  const [travellers, setTravellers]     = useState(1)
-  const [fromOpen, setFromOpen]         = useState(false)
+  const [selFrom, setSelFrom] = useState(initFrom)
+  const [_selFromFlag, setSelFromFlag] = useState(initFromFlag)
+  const [travellers, setTravellers] = useState(1)
+  const [fromOpen, setFromOpen] = useState(false)
 
   const fromRef = useRef<HTMLDivElement>(null)
 
@@ -151,8 +151,8 @@ function BookingForm({ to, toFlag: _toFlag, initFrom, initFromFlag }: FormProps)
   const reapplyOk = isReapplicationCountry(to)
   const [journey, setJourney] = useState(false)
 
-  const pricing      = getPrice(to)
-  const unitPrice    = pricing.basePrice
+  const pricing = getPrice(to)
+  const unitPrice = pricing.basePrice
   const serviceTotal = unitPrice * travellers
 
   const handleContinue = () => setJourney(true)
@@ -171,10 +171,10 @@ function BookingForm({ to, toFlag: _toFlag, initFrom, initFromFlag }: FormProps)
         </div>
         <div>
           <p className="text-white font-black text-[14px] leading-tight">
-            100% Assisted Process
+            Assisted Application Process
           </p>
           <p className="text-white/80 text-[11.5px] font-medium mt-0.5">
-            Aimed at <span className="text-white font-bold">getting you approved.</span>
+            Structured support for your application.
           </p>
         </div>
       </div>
@@ -186,9 +186,8 @@ function BookingForm({ to, toFlag: _toFlag, initFrom, initFromFlag }: FormProps)
             <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-1">Applying From</p>
             <button
               onClick={() => setFromOpen(!fromOpen)}
-              className={`w-full flex items-center justify-between gap-2 border-b-2 pb-1 text-sm font-semibold transition-all focus:outline-none bg-transparent ${
-                fromOpen ? 'border-orange-500 text-slate-900' : 'border-slate-200 text-slate-700 hover:border-slate-400'
-              }`}
+              className={`w-full flex items-center justify-between gap-2 border-b-2 pb-1 text-sm font-semibold transition-all focus:outline-none bg-transparent ${fromOpen ? 'border-orange-500 text-slate-900' : 'border-slate-200 text-slate-700 hover:border-slate-400'
+                }`}
             >
               <span className="flex items-center gap-2 truncate">
                 <div className="w-6 h-4 rounded overflow-hidden flex-shrink-0 shadow-sm">
@@ -202,9 +201,8 @@ function BookingForm({ to, toFlag: _toFlag, initFrom, initFromFlag }: FormProps)
               <div className="absolute left-0 top-full mt-2 z-50 rounded-xl shadow-xl border border-slate-100 py-1.5 max-h-52 overflow-y-auto w-full min-w-[200px] bg-white">
                 {FROM_OPTIONS.map(o => (
                   <button key={o.label} onClick={() => { setSelFrom(o.label); setSelFromFlag(o.flag); setFromOpen(false) }}
-                    className={`w-full text-left px-4 py-2 text-sm transition-colors flex items-center gap-3 ${
-                      selFrom === o.label ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:bg-slate-50'
-                    }`}>
+                    className={`w-full text-left px-4 py-2 text-sm transition-colors flex items-center gap-3 ${selFrom === o.label ? 'bg-orange-50 text-orange-600 font-bold' : 'text-slate-600 hover:bg-slate-50'
+                      }`}>
                     <FlagByCode code={o.code} w={20} />
                     {o.label}
                   </button>
@@ -251,7 +249,7 @@ function BookingForm({ to, toFlag: _toFlag, initFrom, initFromFlag }: FormProps)
         <div className="px-4 py-1.5 bg-amber-50 border-b border-amber-100 flex items-center gap-2">
           <Gift className="h-3 w-3 text-amber-500 flex-shrink-0" />
           <p className="text-[11px] text-amber-700 font-semibold">
-            {travellers >= 5 ? 'WhatsApp us for a group deal!' : travellers === 4 ? '₹400 cashback on 4 travellers!' : '₹200 cashback on 3 travellers!'}
+            {travellers >= 5 ? 'Contact us for a group deal!' : travellers === 4 ? '₹400 cashback on 4 travellers!' : '₹200 cashback on 3 travellers!'}
           </p>
         </div>
       )}
@@ -295,25 +293,28 @@ function BookingForm({ to, toFlag: _toFlag, initFrom, initFromFlag }: FormProps)
         </button>
 
         {/* ── Complete Package Price ── */}
-        <div className="rounded-xl px-3 py-2.5 flex items-center justify-between mt-2.5" style={{ background: 'linear-gradient(135deg,#FFF7ED 0%,#FFFBEB 100%)', border: '1.5px solid #FED7AA' }}>
-          <div>
-            <p className="text-[9.5px] font-black uppercase tracking-[0.2em] text-orange-500">Complete Package</p>
-            <p className="text-[11px] text-slate-500 font-medium">One-time fee · Incl. 18% GST</p>
-          </div>
-          <div className="text-right">
-            <p className="text-[22px] font-black text-slate-900 leading-none">{pricing.formatted(serviceTotal)}</p>
-            {travellers > 1 && (
-              <p className="text-[10px] text-slate-400 mt-0.5">{pricing.formatted(unitPrice)} × {travellers}</p>
-            )}
-          </div>
-        </div>
         {(() => {
-          const { base, gst } = gstBreakdown(serviceTotal)
+          const { base, gst, total } = addGst(serviceTotal)
+          const unitWithGst = addGst(unitPrice).total
           return (
-            <div className="mt-1.5 px-3 flex justify-between text-[10.5px] text-slate-500">
-              <span>Base amount {formatInr(base)}</span>
-              <span>GST (18%) {formatInr(gst)}</span>
-            </div>
+            <>
+              <div className="rounded-xl px-3 py-2.5 flex items-center justify-between mt-2.5" style={{ background: 'linear-gradient(135deg,#FFF7ED 0%,#FFFBEB 100%)', border: '1.5px solid #FED7AA' }}>
+                <div>
+                  <p className="text-[9.5px] font-black uppercase tracking-[0.2em] text-orange-500">Complete Package</p>
+                  <p className="text-[11px] text-slate-500 font-medium">One-time fee · Incl. 18% GST</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-[22px] font-black text-slate-900 leading-none">{pricing.formatted(total)}</p>
+                  {travellers > 1 && (
+                    <p className="text-[10px] text-slate-400 mt-0.5">{pricing.formatted(unitWithGst)} × {travellers}</p>
+                  )}
+                </div>
+              </div>
+              <div className="mt-1.5 px-3 flex justify-between text-[10.5px] text-slate-500">
+                <span>Base amount {formatInr(base)}</span>
+                <span>GST (18%) {formatInr(gst)}</span>
+              </div>
+            </>
           )
         })()}
       </div>
@@ -327,12 +328,11 @@ function BookingForm({ to, toFlag: _toFlag, initFrom, initFromFlag }: FormProps)
 type Props = { from: string; fromFlag: string; to: string; toFlag: string }
 
 const SECTION_TABS = [
-  { id: 'vd-visa-info',  label: 'Visa Info' },
-  { id: 'vd-process',    label: 'The Process' },
-  { id: 'vd-documents',  label: 'Documents' },
-  { id: 'vd-why-us',     label: 'Why Us' },
-  { id: 'vd-reviews',    label: 'Reviews' },
-  { id: 'vd-faq',        label: 'FAQs' },
+  { id: 'vd-visa-info', label: 'Visa Info' },
+  { id: 'vd-process', label: 'The Process' },
+  { id: 'vd-documents', label: 'Documents' },
+  { id: 'vd-why-us', label: 'Why Us' },
+  { id: 'vd-faq', label: 'FAQs' },
 ]
 
 /* ─── Sliding-cursor section tab nav ──────────────────────── */
@@ -380,9 +380,8 @@ function SectionTabNav({
             const el = tabRefs.current[i]
             if (el) setCursor({ left: el.offsetLeft, width: el.offsetWidth, opacity: 1 })
           }}
-          className={`relative flex-shrink-0 px-5 py-4 text-sm font-semibold transition-colors whitespace-nowrap ${
-            activeSection === id ? 'text-orange-600' : 'text-slate-500 hover:text-slate-800'
-          }`}
+          className={`relative flex-shrink-0 px-5 py-4 text-sm font-semibold transition-colors whitespace-nowrap ${activeSection === id ? 'text-orange-600' : 'text-slate-500 hover:text-slate-800'
+            }`}
         >
           {label}
         </button>
@@ -392,11 +391,11 @@ function SectionTabNav({
 }
 
 const DEST_OPTIONS = [
-  { name: 'Japan',       flag: '🇯🇵', code: 'jp', img: 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?w=800&h=600&q=80&fit=crop',  desc: 'Cherry blossoms & culture' },
-  { name: 'France',      flag: '🇫🇷', code: 'fr', img: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?w=800&h=600&q=80&fit=crop',  desc: 'Art, cuisine & the Eiffel' },
-  { name: 'UAE',         flag: '🇦🇪', code: 'ae', img: 'https://images.unsplash.com/photo-1512453979798-5ea266f8880c?w=800&h=600&q=80&fit=crop',  desc: 'Luxury & desert adventures' },
-  { name: 'Australia',   flag: '🇦🇺', code: 'au', img: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=800&h=600&q=80&fit=crop',  desc: 'Outback & ocean wonders' },
-  { name: 'Canada',      flag: '🇨🇦', code: 'ca', img: 'https://images.unsplash.com/photo-1517935706615-2717063c2225?w=800&h=600&q=80&fit=crop',  desc: 'Rockies & northern lights' },
+  { name: 'Japan', flag: '🇯🇵', code: 'jp', img: 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?w=800&h=600&q=80&fit=crop', desc: 'Cherry blossoms & culture' },
+  { name: 'France', flag: '🇫🇷', code: 'fr', img: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?w=800&h=600&q=80&fit=crop', desc: 'Art, cuisine & the Eiffel' },
+  { name: 'UAE', flag: '🇦🇪', code: 'ae', img: 'https://images.unsplash.com/photo-1512453979798-5ea266f8880c?w=800&h=600&q=80&fit=crop', desc: 'Luxury & desert adventures' },
+  { name: 'Australia', flag: '🇦🇺', code: 'au', img: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=800&h=600&q=80&fit=crop', desc: 'Outback & ocean wonders' },
+  { name: 'Canada', flag: '🇨🇦', code: 'ca', img: 'https://images.unsplash.com/photo-1517935706615-2717063c2225?w=800&h=600&q=80&fit=crop', desc: 'Rockies & northern lights' },
 ]
 
 function DestinationSelector() {
@@ -532,7 +531,7 @@ const WHY_ITEMS = [
     border: '#FED7AA',
     Icon: Users,
     title: 'Your Dedicated Visa Specialist',
-    desc: "You're not just another client — you get a dedicated expert working specifically on your case from start to approval.",
+    desc: 'You get a dedicated visa expert who understands your needs, guides you at every step and supports you until the final decision.',
   },
   {
     color: '#22C55E',
@@ -540,7 +539,7 @@ const WHY_ITEMS = [
     border: '#BBF7D0',
     Icon: BadgeCheck,
     title: 'Every Document Checked',
-    desc: 'Every form, photo, and supporting document is thoroughly reviewed before submission to prevent common embassy refusal triggers.',
+    desc: 'We carefully check every form, photo and supporting document before submission to avoid common mistakes and reduce the risk of visa refusal.',
   },
   {
     color: '#3B82F6',
@@ -548,7 +547,7 @@ const WHY_ITEMS = [
     border: '#BFDBFE',
     Icon: Globe,
     title: 'Real Travelers, Real Solutions',
-    desc: "We've explored destinations across the globe and understand the complexities Indians face. Our expertise comes from experience, not just textbooks.",
+    desc: 'We have travelled across the world and understand the visa challenges Indian travellers face. We use our experience to guide you better.',
   },
 ]
 
@@ -559,11 +558,11 @@ function VdWhyUs() {
   // Sequential timing: step1 → line1 → step2 → line2 → step3
   // Each step takes ~0.55s, line takes ~0.5s
   const T = {
-    step1:  0.1,   // col 1 appears
-    line1:  0.75,  // line 1→2 draws
-    step2:  1.35,  // col 2 appears
-    line2:  2.0,   // line 2→3 draws
-    step3:  2.6,   // col 3 appears
+    step1: 0.1,   // col 1 appears
+    line1: 0.75,  // line 1→2 draws
+    step2: 1.35,  // col 2 appears
+    line2: 2.0,   // line 2→3 draws
+    step3: 2.6,   // col 3 appears
   }
   const stepDelay = [T.step1, T.step2, T.step3]
 
@@ -653,7 +652,7 @@ function VdWhyUs() {
                 initial={{ opacity: 0, y: 10 }}
                 animate={inView ? { opacity: 1, y: 0 } : {}}
                 transition={{ duration: 0.4, delay: stepDelay[i] + 0.25 }}
-                className="text-[15px] font-black text-slate-900 leading-snug mb-3 px-2"
+                className="text-[13.5px] font-black text-slate-900 leading-snug mb-3 sm:whitespace-nowrap"
               >{title}</motion.h3>
 
               {/* Desc */}
@@ -661,7 +660,7 @@ function VdWhyUs() {
                 initial={{ opacity: 0, y: 8 }}
                 animate={inView ? { opacity: 1, y: 0 } : {}}
                 transition={{ duration: 0.4, delay: stepDelay[i] + 0.35 }}
-                className="text-[13px] text-slate-500 leading-relaxed px-1"
+                className="flex-1 text-[13px] text-slate-500 leading-relaxed px-1"
               >{desc}</motion.p>
 
               {/* Bottom accent line */}
@@ -766,9 +765,9 @@ export default function VisaDetails({ from, fromFlag, to, toFlag }: Props) {
           </h3>
           <div className="space-y-3">
             {([
-              { Icon: Users,      label: '1 on 1 Dedicated Visa Expert',  color: '#3B82F6' },
-              { Icon: FileText,   label: 'End-to-End Document Support',    color: '#22C55E' },
-              { Icon: BadgeCheck, label: 'Embassy Application Handling',   color: '#8B5CF6' },
+              { Icon: Users, label: '1 on 1 Dedicated Visa Expert', color: '#3B82F6' },
+              { Icon: FileText, label: 'End-to-End Document Support', color: '#22C55E' },
+              { Icon: BadgeCheck, label: 'Embassy Application Handling', color: '#8B5CF6' },
             ] as const).map(({ Icon, label, color }) => (
               <div key={label} className="flex items-center gap-3 rounded-xl p-3 border" style={{ background: `${color}08`, borderColor: `${color}25` }}>
                 <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: `${color}18`, border: `1.5px solid ${color}45` }}>
@@ -794,8 +793,8 @@ export default function VisaDetails({ from, fromFlag, to, toFlag }: Props) {
           </h3>
           <div className="space-y-4">
             {([
-              { Icon: Shield,     color: '#8B5CF6', title: 'We catch red flags first', desc: 'Risks are identified and fixed before they reach the embassy.' },
-              { Icon: FileCheck,  color: '#F97316', title: 'We verify, not just forward', desc: 'Every document is checked. One weak file can undo everything.' },
+              { Icon: Shield, color: '#8B5CF6', title: 'We catch red flags first', desc: 'Risks are identified and fixed before they reach the embassy.' },
+              { Icon: FileCheck, color: '#F97316', title: 'We verify, not just forward', desc: 'Every document is checked. One weak file can undo everything.' },
               { Icon: BadgeCheck, color: '#22C55E', title: 'End-to-end accountability', desc: 'One dedicated expert, accountable from start to finish.' },
             ]).map(({ Icon, color, title, desc }) => (
               <div key={title} className="flex items-start gap-3">
@@ -827,7 +826,7 @@ export default function VisaDetails({ from, fromFlag, to, toFlag }: Props) {
   const FAQS = [
     {
       q: `How long does the ${to} visa take to process?`,
-      a: `Processing typically takes ${visaInfo.processing} from the time all documents are correctly submitted. We recommend applying at least 4–6 weeks before your travel date to be safe.`,
+      a: `Processing typically takes ${visaInfo.processing} from the time all documents are correctly submitted. We recommend applying at least 4–6 weeks before your travel date to be safe. Visa requirements, processing timelines and application procedures are subject to change by the relevant authorities. Tourist Visa Experts provides application assistance and does not guarantee visa approval or processing timelines.`,
     },
     {
       q: `What documents do I need for a ${to} visa?`,
@@ -839,7 +838,7 @@ export default function VisaDetails({ from, fromFlag, to, toFlag }: Props) {
     },
     {
       q: 'What happens if my visa is rejected?',
-      a: 'We provide a free re-application consultation to identify the issue and guide you through a stronger second application. No additional service fee is charged for re-applications resulting from our error.',
+      a: 'If your application is refused, you can use our Rejected Visa support. We will review the refusal and explain your options. Approval cannot be guaranteed.',
     },
     {
       q: 'Are my documents safe with you?',
@@ -847,7 +846,7 @@ export default function VisaDetails({ from, fromFlag, to, toFlag }: Props) {
     },
     {
       q: 'Can I change my travel date after applying?',
-      a: `Yes — you can update your travel date to any future date within the ${visaInfo.validity} visa validity period at no additional charge.`,
+      a: 'Visa validity and permitted travel dates are set by the issuing authority. Please speak to your specialist before changing your travel plans.',
     },
   ]
 
@@ -921,10 +920,6 @@ export default function VisaDetails({ from, fromFlag, to, toFlag }: Props) {
                     A dedicated specialist guides you from document review to embassy submission — stress-free, fully digital, built on trust and proven performance.
                   </p>
                   <div className="flex flex-wrap items-center gap-5">
-                    <div className="flex items-center gap-1">
-                      {[1,2,3,4,5].map(s => <Star key={s} className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />)}
-                      <span className="text-slate-500 text-xs ml-1.5">Rated by our customers</span>
-                    </div>
                     <span className="flex items-center gap-1.5 text-sm text-slate-700"><BadgeCheck className="h-4 w-4 text-green-500" /><span className="font-semibold">Every Document Checked</span></span>
                   </div>
                 </div>
@@ -935,10 +930,10 @@ export default function VisaDetails({ from, fromFlag, to, toFlag }: Props) {
                 {/* 4-across only where the column is wide enough (tablet with no side card, or wide desktop) */}
                 <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-2 2xl:grid-cols-4 gap-2">
                   {[
-                    { Icon: Clock,    label: 'Processing',  value: `Embassy Set (~${visaInfo.processing})`, color: '#F97316', tip: 'Processing times are set by the embassy and vary. We keep your file moving and update you at every step.' },
-                    { Icon: Calendar, label: 'Validity',    value: `Up to ${visaInfo.validity}`, color: '#3B82F6', tip: 'The embassy decides the final visa validity for each application.' },
-                    { Icon: Globe,    label: 'Entry Type',  value: visaInfo.entries,  color: '#22C55E', tip: 'The final entry type is decided solely by the embassy.' },
-                    { Icon: Users,    label: 'Expert Guidance', value: 'Every Step',  color: '#8B5CF6', tip: 'Our experts guide you through every step of your visa application.' },
+                    { Icon: Clock, label: 'Processing', value: `Min. ${visaInfo.processing}`, color: '#F97316', tip: 'Processing times are set by the embassy and vary. We keep your file moving and update you at every step.' },
+                    { Icon: Calendar, label: 'Validity', value: `Upto ${visaInfo.validity}`, color: '#3B82F6', tip: 'The embassy decides the final visa validity for each application.' },
+                    { Icon: Globe, label: 'Entry Type', value: visaInfo.entries, color: '#22C55E', tip: 'The final entry type is decided solely by the embassy.' },
+                    { Icon: Users, label: 'Expert Guidance', value: 'Every Step', color: '#8B5CF6', tip: 'Our experts guide you through every step of your visa application.' },
                   ].map(({ Icon, label, value, color, tip }) => (
                     <button
                       key={label}
@@ -948,14 +943,14 @@ export default function VisaDetails({ from, fromFlag, to, toFlag }: Props) {
                         setStatTipRect({ left: r.left, top: r.bottom, width: r.width })
                         setOpenStatTip(t => t === label ? null : label)
                       }}
-                      className="relative flex items-center gap-2.5 rounded-2xl border border-slate-900/50 bg-white px-3 py-3 text-left w-full hover:border-slate-300 transition-colors"
+                      className="relative flex items-center gap-2.5 rounded-full border border-slate-200 bg-white px-3.5 py-2.5 shadow-sm text-left w-full hover:border-slate-300 transition-colors"
                     >
                       <div className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: `${color}18`, border: `1.5px solid ${color}35` }}>
                         <Icon className="w-4 h-4" style={{ color }} />
                       </div>
                       <div className="min-w-0">
                         <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wide leading-tight mb-0.5">{label}</p>
-                        <p className="text-sm font-black text-slate-900 leading-tight whitespace-nowrap">{value}</p>
+                        <p className="text-[13px] font-black text-slate-900 leading-tight">{value}</p>
                       </div>
                       {openStatTip === label && statTipRect && createPortal(
                         <div
@@ -1010,10 +1005,10 @@ export default function VisaDetails({ from, fromFlag, to, toFlag }: Props) {
                     </div>
                     <div className="space-y-0">
                       {([
-                        { num: '01', title: 'Make Payment',     desc: 'Choose your package and complete the payment securely online in under 2 minutes.',    color: '#F97316', next: '#3B82F6', Icon: Globe      },
-                        { num: '02', title: 'Expert Assigned',  desc: 'A dedicated visa expert will be assigned to your case after payment confirmation.',   color: '#3B82F6', next: '#8B5CF6', Icon: Users      },
-                        { num: '03', title: 'Document Review',  desc: 'We review all your documents and provide a precise checklist — nothing gets missed.',   color: '#8B5CF6', next: '#22C55E', Icon: FileText   },
-                        { num: '04', title: 'Submission Ready', desc: 'Your complete application is prepared and embassy-ready for submission.',               color: '#22C55E', next: null,      Icon: BadgeCheck },
+                        { num: '01', title: 'Make Payment', desc: 'Choose your package and complete the payment securely online in under 2 minutes.', color: '#F97316', next: '#3B82F6', Icon: Globe },
+                        { num: '02', title: 'Expert Assigned', desc: 'A dedicated visa expert will be assigned to your case after payment confirmation.', color: '#3B82F6', next: '#8B5CF6', Icon: Users },
+                        { num: '03', title: 'Document Review', desc: 'We review all your documents and provide a precise checklist — nothing gets missed.', color: '#8B5CF6', next: '#22C55E', Icon: FileText },
+                        { num: '04', title: 'Submission Ready', desc: 'Your complete application is prepared and embassy-ready for submission.', color: '#22C55E', next: null, Icon: BadgeCheck },
                       ] as const).map(({ num, title, desc, color, next, Icon }, i) => (
                         <ScrollReveal key={num} direction="left" delay={i * 120} duration={600}>
                           <div className="flex gap-5">
@@ -1025,8 +1020,8 @@ export default function VisaDetails({ from, fromFlag, to, toFlag }: Props) {
                             <div className={`flex-1 min-w-0 ${next ? 'pb-3' : ''}`}>
                               <div className="relative rounded-2xl p-5 border border-slate-900/50 bg-slate-50 hover:bg-white transition-all duration-300 overflow-hidden"
                                 style={{ '--glow-x': '50%', '--glow-y': '50%', '--glow-intensity': '0', '--glow-radius': '200px' } as React.CSSProperties}
-                                onMouseMove={e => { const r = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty('--glow-x', `${((e.clientX-r.left)/r.width)*100}%`); e.currentTarget.style.setProperty('--glow-y', `${((e.clientY-r.top)/r.height)*100}%`); e.currentTarget.style.setProperty('--glow-intensity','1') }}
-                                onMouseLeave={e => e.currentTarget.style.setProperty('--glow-intensity','0')}>
+                                onMouseMove={e => { const r = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty('--glow-x', `${((e.clientX - r.left) / r.width) * 100}%`); e.currentTarget.style.setProperty('--glow-y', `${((e.clientY - r.top) / r.height) * 100}%`); e.currentTarget.style.setProperty('--glow-intensity', '1') }}
+                                onMouseLeave={e => e.currentTarget.style.setProperty('--glow-intensity', '0')}>
                                 <div className="absolute right-3 top-1/2 -translate-y-1/2 font-black select-none pointer-events-none" style={{ color: 'rgba(0,0,0,0.04)', fontSize: '6rem', lineHeight: 1 }}>{num}</div>
                                 <div className="flex items-center gap-2 mb-2">
                                   <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: `${color}20`, border: `1px solid ${color}40` }}>
@@ -1081,8 +1076,8 @@ export default function VisaDetails({ from, fromFlag, to, toFlag }: Props) {
                         return (
                           <div key={i} className="magic-bento-card--border-glow group flex items-center gap-3 rounded-2xl p-4 border border-dashed border-slate-900/50 hover:border-solid bg-slate-50/50 hover:bg-slate-50 transition-all duration-200 cursor-default relative overflow-hidden"
                             style={{ '--glow-x': '50%', '--glow-y': '50%', '--glow-intensity': '0', '--glow-radius': '150px' } as React.CSSProperties}
-                            onMouseMove={e => { const r = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty('--glow-x', `${((e.clientX-r.left)/r.width)*100}%`); e.currentTarget.style.setProperty('--glow-y', `${((e.clientY-r.top)/r.height)*100}%`); e.currentTarget.style.setProperty('--glow-intensity','1') }}
-                            onMouseLeave={e => e.currentTarget.style.setProperty('--glow-intensity','0')}>
+                            onMouseMove={e => { const r = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty('--glow-x', `${((e.clientX - r.left) / r.width) * 100}%`); e.currentTarget.style.setProperty('--glow-y', `${((e.clientY - r.top) / r.height) * 100}%`); e.currentTarget.style.setProperty('--glow-intensity', '1') }}
+                            onMouseLeave={e => e.currentTarget.style.setProperty('--glow-intensity', '0')}>
                             <div className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 opacity-70" style={{ background: `${doc.color}12`, border: `1.5px solid ${doc.color}25` }}>
                               <Icon className="h-5 w-5" style={{ color: doc.color }} />
                             </div>

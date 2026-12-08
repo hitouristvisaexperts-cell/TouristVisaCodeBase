@@ -67,9 +67,9 @@ const PATH_TO_PAGE: Record<string, ActivePage> = {
   '/cancellation':       'refund-policy', // legacy alias, keeps old links working
   '/privacy':            'privacy',
   '/disclaimer':         'disclaimer',
-  '/consent':            'consent',
   '/data-retention':     'data-retention',
   '/contact':            'contact-us',
+  '/blog':               'resources',
   '/resources':          'resources',
   // The separate Specialist / Guarantee plan pages were replaced by the new Visa Rejected page
   '/specialist-standard':  'rejected-visa',
@@ -227,9 +227,10 @@ function App() {
     if (target === 'visa-details')    { return }
     if (target === 'client-portal')   { goToPortal(); return }   // login / sign-up live on the portal
     if (target === 'refund-guarantee'){ setVisaPage(null); go('/refund-guarantee'); return }
+    if (target === 'refund-policy')   { setVisaPage(null); go('/refund-policy'); return }
     if (target === 'documents')       { go('/documents'); return }
     if (target === 'contact')         { setVisaPage(null); go('/contact'); return }
-    if (target === 'resources')       { setVisaPage(null); go('/resources'); return }
+    if (target === 'blog' || target === 'resources') { setVisaPage(null); go('/blog'); return }
     if (target === 'rejected-visa' || target === 'specialist-standard' || target === 'guarantee-specialist') { setVisaPage(null); go('/rejected-visa'); return }
 
     // Section anchors on the home page
@@ -282,7 +283,7 @@ function App() {
         <>
           <Navbar />
           <CinematicHero
-            onBookConsultation={openConsultation}
+            onBookConsultation={openVisaAssistance}
           />
           <AboutStory />
           <Footer />
@@ -381,8 +382,8 @@ function App() {
           </div>
           <JourneyBanner />
           <div id="services"><Services /></div>
-          <div id="destinations"><Destinations /></div>
           <DestinationShowcase />
+          <div id="destinations"><Destinations /></div>
           <div id="testimonials"><Testimonials /></div>
           <FAQ />
           <div id="blog"><Blog /></div>

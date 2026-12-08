@@ -415,7 +415,7 @@ export default function DocumentChecklistPage() {
               onClick={openConsultation}
               className="inline-flex items-center justify-center gap-2 px-7 py-4 rounded-2xl text-gray-800 text-[14px] font-black border-2 border-gray-200 bg-white transition-all hover:shadow-md"
             >
-              Book Free Consultation
+              Book a Consultation
             </button>
           </div>
         </div>

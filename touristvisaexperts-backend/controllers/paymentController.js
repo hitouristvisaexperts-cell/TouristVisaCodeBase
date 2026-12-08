@@ -8,7 +8,7 @@ const sendEmail = require('../utils/sendEmail');
 const { ROLES, CLIENT_STATUSES } = require('../utils/constants');
 const getAutoAssignTarget = require('../utils/autoAssign');
 const {
-  getPrices, visaPerPerson, isReapplicationCountry, findCoupon, applyCoupon, clampApplicants,
+  getPrices, visaPerPerson, isReapplicationCountry, findCoupon, applyCoupon, clampApplicants, withGstPaise,
 } = require('../utils/pricing');
 const {
   razorpayClient, isValidSignature, fetchOrder, orderKind, claimPayment, finishPayment, releasePayment, escapeHtml, rupees,
@@ -50,7 +50,7 @@ async function quoteVisa({ destinationCountry, previouslyRejected, rejectionTier
   const plan = rejected ? (rejectionTier === 'guarantee' ? 'guarantee' : 'specialist') : '';
   const prices = await getPrices();
   const applicants = clampApplicants(numberOfApplicants);
-  const perPersonPaise = visaPerPerson(prices, { destinationCountry: dest, previouslyRejected: rejected, plan }) * 100;
+  const perPersonPaise = withGstPaise(visaPerPerson(prices, { destinationCountry: dest, previouslyRejected: rejected, plan }));
   let couponData = null;
   if (coupon && String(coupon).trim()) {
     couponData = await findCoupon(coupon, 'visa');

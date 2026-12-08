@@ -15,15 +15,16 @@ import {
   Plus, Check, ArrowRight, Shield, BadgeCheck,
   Users, PlaneTakeoff, PlaneLanding,
   ChevronRight, Star, FileCheck,
-  CheckCircle2, ChevronUp, Ticket,
+  CheckCircle2, ChevronUp, Ticket, Download,
 } from 'lucide-react'
 
-import destUAE from '../assets/dest-uae.jpg'
-import destSingapore from '../assets/dest-singapore.jpg'
+import destUsaFlight from '../assets/dest-usa-flight.jpg'
+import destParisFlight from '../assets/dest-paris-flight.jpg'
 import destSchengen from '../assets/dest-schengen.jpg'
 import destUK from '../assets/dest-uk.jpg'
 import { detectCountryCode } from '../lib/geo'
-import { formatInr, gstBreakdown, PRICES } from '../lib/pricing'
+import { formatInr, gstBreakdown, addGst, PRICES } from '../lib/pricing'
+import { downloadPaymentReceiptPdf } from '../lib/receiptPdf'
 import { PromoCodeBox } from '../components/site/PromoCodeBox'
 import { nameError, isValidEmail } from '../lib/validate'
 
@@ -175,20 +176,20 @@ const AIRPORTS: Airport[] = [
 ]
 const airportToString = (a: Airport) => `${a.city} (${a.code})`
 const DEST_CARDS = [
-  { src: destSingapore, city: 'Singapore', code: 'SIN', color: '#0EA5E9' },
-  { src: destUAE,       city: 'Dubai',     code: 'DXB', color: '#F97316' },
-  { src: destSchengen,  city: 'Europe',    code: 'EUR', color: '#8B5CF6' },
-  { src: destUK,        city: 'London',    code: 'LHR', color: '#10B981' },
+  { src: destUsaFlight, city: 'USA', code: 'JFK', color: '#0EA5E9' },
+  { src: destParisFlight, city: 'Paris', code: 'CDG', color: '#F97316' },
+  { src: destSchengen, city: 'Europe', code: 'EUR', color: '#8B5CF6' },
+  { src: destUK, city: 'London', code: 'LHR', color: '#10B981' },
 ]
-const getCode    = (city: string) => city.match(/\(([A-Z]{3})\)/)?.[1] ?? city.slice(0, 3).toUpperCase()
-const getCity    = (city: string) => city.split(' (')[0] ?? city
+const getCode = (city: string) => city.match(/\(([A-Z]{3})\)/)?.[1] ?? city.slice(0, 3).toUpperCase()
+const getCity = (city: string) => city.split(' (')[0] ?? city
 const getCountry = (city: string) => AIRPORTS.find(a => airportToString(a) === city)?.country ?? ''
-const fmtDate  = (d: string) => d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: '2-digit' }) : '—'
+const fmtDate = (d: string) => d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: '2-digit' }) : '—'
 
 /* ─── Pricing — every customer pays in INR via Razorpay, whatever country they apply from ─── */
 interface CurrencyInfo { code: string; symbol: string; price: number }
 // Per passenger, incl. 18% GST — the live value comes from the admin portal (Pricing & Offers)
-const INR_CURRENCY: CurrencyInfo = { code: 'INR', symbol: '₹', get price() { return PRICES.flightPerPassenger } }
+const INR_CURRENCY: CurrencyInfo = { code: 'INR', symbol: '₹', get price() { return addGst(PRICES.flightPerPassenger).total } }
 
 // ISO 2-letter country code → country name
 const COUNTRY_CODE_MAP: Record<string, string> = {
@@ -210,10 +211,9 @@ const COUNTRY_CODE_MAP: Record<string, string> = {
 
 /* ─── Shared field wrapper styles ───────────────────────────────── */
 const fieldBase = (active: boolean) =>
-  `w-full flex flex-col rounded-xl bg-white transition-all duration-200 ${
-    active
-      ? 'border-[1.5px] border-orange-500 shadow-[0_0_0_3px_rgba(249,115,22,0.08)]'
-      : 'border border-gray-200 shadow-sm hover:border-orange-300'
+  `w-full flex flex-col rounded-xl bg-white transition-all duration-200 ${active
+    ? 'border-[1.5px] border-orange-500 shadow-[0_0_0_3px_rgba(249,115,22,0.08)]'
+    : 'border border-gray-200 shadow-sm hover:border-orange-300'
   }`
 
 /* ─── Date Picker Field (calendar popup) ────────────────────────── */
@@ -227,7 +227,7 @@ function DatePickerField({ label, value, onChange, optional, minDate }: {
 
   // value is YYYY-MM-DD
   const selected = value ? new Date(value + 'T12:00:00') : undefined
-  const display  = selected ? format(selected, 'd MMM yyyy') : null
+  const display = selected ? format(selected, 'd MMM yyyy') : null
 
   const handleSelect = (date: Date | undefined) => {
     if (!date) return
@@ -315,27 +315,27 @@ function CityField({ label, value, onChange, icon: Icon, excludeCity = '', error
   excludeCity?: string   // city chosen in the other field — not offered here
   error?: string         // shown under the field, red border
 }) {
-  const [open, setOpen]     = useState(false)
+  const [open, setOpen] = useState(false)
   const [focused, setFocused] = useState(false)
-  const [input, setInput]   = useState(value)
+  const [input, setInput] = useState(value)
 
   // When value is set externally (e.g. swap), sync input
   useEffect(() => { setInput(value) }, [value])
 
-  const q        = input.trim().toLowerCase()
-  const hasMin   = q.length >= 2
-  const offered  = excludeCity ? AIRPORTS.filter(a => a.city !== excludeCity) : AIRPORTS
+  const q = input.trim().toLowerCase()
+  const hasMin = q.length >= 2
+  const offered = excludeCity ? AIRPORTS.filter(a => a.city !== excludeCity) : AIRPORTS
   const filtered = hasMin
     ? offered.filter(a =>
-        a.city.toLowerCase().includes(q) ||
-        a.code.toLowerCase().includes(q) ||
-        a.country.toLowerCase().includes(q)
-      )
+      a.city.toLowerCase().includes(q) ||
+      a.code.toLowerCase().includes(q) ||
+      a.country.toLowerCase().includes(q)
+    )
     : offered.slice(0, 8) // nothing typed yet: show the first airports so the list is discoverable
 
   const isSelected = value && value === input   // user picked from list
-  const code       = isSelected ? getCode(value) : null
-  const country    = isSelected ? getCountry(value) : ''
+  const code = isSelected ? getCode(value) : null
+  const country = isSelected ? getCountry(value) : ''
 
   // stays open with no matches too, so 'No airports found' / 'already chosen' explains why nothing is listed
   const showDropdown = open && focused
@@ -447,11 +447,10 @@ function FloatInput({
   return (
     <div className="relative group">
       <div
-        className={`relative flex items-center gap-2.5 rounded-xl bg-white transition-all duration-200 ${
-          focused
-            ? 'border-[1.5px] border-orange-500 shadow-[0_0_0_3px_rgba(249,115,22,0.08)]'
-            : 'border border-gray-200 shadow-sm hover:border-orange-300'
-        }`}
+        className={`relative flex items-center gap-2.5 rounded-xl bg-white transition-all duration-200 ${focused
+          ? 'border-[1.5px] border-orange-500 shadow-[0_0_0_3px_rgba(249,115,22,0.08)]'
+          : 'border border-gray-200 shadow-sm hover:border-orange-300'
+          }`}
         style={{ padding: '14px 16px 10px' }}
       >
         {Icon && (
@@ -514,7 +513,7 @@ function StepBar({ current }: { current: Step }) {
     <div className="flex items-center gap-1">
       {STEP_LABELS.map((label, i) => {
         const n = i + 1
-        const done   = current > n
+        const done = current > n
         const active = current === n
         return (
           <div key={n} className="flex items-center flex-1 last:flex-none">
@@ -543,9 +542,9 @@ function StepBar({ current }: { current: Step }) {
 /* ─── Boarding Pass (Premium Dark Card) ─────────────────────────── */
 function BoardingPass({ route, passengers, step }: { route: RouteData; passengers: Passenger[]; step: Step }) {
   const fromCode = route.from ? getCode(route.from) : '---'
-  const toCode   = route.to   ? getCode(route.to)   : '---'
+  const toCode = route.to ? getCode(route.to) : '---'
   const fromCity = route.from ? getCity(route.from) : 'Origin'
-  const toCity   = route.to   ? getCity(route.to)   : 'Destination'
+  const toCity = route.to ? getCity(route.to) : 'Destination'
 
   return (
     <motion.div
@@ -616,10 +615,10 @@ function BoardingPass({ route, passengers, step }: { route: RouteData; passenger
       {/* Details */}
       <div className="px-5 py-4 grid grid-cols-2 gap-3">
         {[
-          { label: 'Date',       value: route.departure ? fmtDate(route.departure) : '—' },
+          { label: 'Date', value: route.departure ? fmtDate(route.departure) : '—' },
           { label: 'No of Travellers', value: `${passengers.length} PAX` },
-          { label: 'Class',      value: 'Economy' },
-          { label: 'Status',     value: step === 3 ? 'Ready' : 'Pending', highlight: step === 3 },
+          { label: 'Class', value: 'Economy' },
+          { label: 'Status', value: step === 3 ? 'Ready' : 'Pending', highlight: step === 3 },
         ].map(({ label, value, highlight }) => (
           <div key={label}>
             <p className="text-white/30 text-[9px] font-bold uppercase tracking-widest mb-0.5">{label}</p>
@@ -712,11 +711,10 @@ function Step1({ route, setRoute, passengerCount, setPassengerCount, onNext }: {
             type="button"
             // One way has no return date: clear it so it is never sent
             onClick={() => setRoute({ ...route, tripType: t, returnDate: t === 'one-way' ? '' : route.returnDate })}
-            className={`px-5 py-2.5 rounded-lg text-[12.5px] font-bold transition-all duration-200 ${
-              route.tripType === t
-                ? 'bg-white text-orange-600 shadow-sm border border-orange-100'
-                : 'text-gray-500 hover:text-gray-700'
-            }`}
+            className={`px-5 py-2.5 rounded-lg text-[12.5px] font-bold transition-all duration-200 ${route.tripType === t
+              ? 'bg-white text-orange-600 shadow-sm border border-orange-100'
+              : 'text-gray-500 hover:text-gray-700'
+              }`}
           >
             {t === 'one-way' ? 'One Way' : 'Round Trip'}
           </button>
@@ -788,9 +786,9 @@ function Step1({ route, setRoute, passengerCount, setPassengerCount, onNext }: {
 
       <div className="flex justify-between items-center pt-4 border-t border-gray-100">
         <div>
-          <p className="text-[11px] font-black uppercase tracking-[0.18em] text-gray-400">Total</p>
-          <p className="text-3xl font-black leading-none text-orange-500">{formatInr(INR_CURRENCY.price * passengerCount)}</p>
-          <p className="mt-1 text-[11px] text-gray-400">incl. 18% GST</p>
+          <p className="text-[11px] font-black uppercase tracking-[0.18em] text-gray-400">Base Amount</p>
+          <p className="text-3xl font-black leading-none text-orange-500">{formatInr(PRICES.flightPerPassenger * passengerCount)}</p>
+          <p className="mt-1 text-[11px] text-gray-400">+ 18% GST</p>
         </div>
         <motion.button
           type="button"
@@ -1130,6 +1128,20 @@ function Step3({ route, passengers, onBack }: { route: RouteData; passengers: Pa
         <span className="text-orange-500 font-semibold">{passengers[0]?.email}</span>
       </p>
       <p className="text-gray-400 text-xs mt-4">Our team will verify and deliver it to your inbox.</p>
+      <button
+        type="button"
+        onClick={() => downloadPaymentReceiptPdf({
+          customerName: passengers[0] ? `${passengers[0].firstName} ${passengers[0].lastName}`.trim() || 'Customer' : 'Customer',
+          customerEmail: passengers[0]?.email || '',
+          service: 'Flight Itinerary Reservation',
+          details: `${route.from && route.to ? `${getCity(route.from)} to ${getCity(route.to)} · ` : ''}${passengers.length} passenger${passengers.length > 1 ? 's' : ''}`,
+          totalPaidInr: payTotal,
+        })}
+        className="mt-6 inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-100 hover:bg-gray-200 px-5 py-2.5 text-sm font-bold text-gray-800 transition-colors"
+      >
+        <Download size={15} className="text-orange-500" />
+        Download Receipt (PDF)
+      </button>
     </motion.div>
   )
 
@@ -1142,10 +1154,10 @@ function Step3({ route, passengers, onBack }: { route: RouteData; passengers: Pa
 
       <div className="space-y-2 mb-6">
         {[
-          { Icon: Mail,         label: 'Email',      value: passengers[0]?.email ?? '—' },
-          { Icon: PlaneTakeoff, label: 'Route',      value: route.from && route.to ? `${getCity(route.from)} → ${getCity(route.to)}` : '—' },
-          { Icon: CalendarDays, label: 'Departure',  value: fmtDate(route.departure) },
-          { Icon: Users,        label: 'Travellers', value: `${passengers.length} Passenger${passengers.length > 1 ? 's' : ''}${passengers.some(p => p.firstName) ? ` · ${passengers.map(p => `${p.firstName} ${p.lastName}`.trim()).filter(Boolean).join(', ')}` : ''}` },
+          { Icon: Mail, label: 'Email', value: passengers[0]?.email ?? '—' },
+          { Icon: PlaneTakeoff, label: 'Route', value: route.from && route.to ? `${getCity(route.from)} → ${getCity(route.to)}` : '—' },
+          { Icon: CalendarDays, label: 'Departure', value: fmtDate(route.departure) },
+          { Icon: Users, label: 'Travellers', value: `${passengers.length} Passenger${passengers.length > 1 ? 's' : ''}${passengers.some(p => p.firstName) ? ` · ${passengers.map(p => `${p.firstName} ${p.lastName}`.trim()).filter(Boolean).join(', ')}` : ''}` },
         ].map(({ Icon, label, value }) => (
           <div
             key={label}
@@ -1164,11 +1176,10 @@ function Step3({ route, passengers, onBack }: { route: RouteData; passengers: Pa
       </div>
 
       {/* Auto-detected payment method banner */}
-      <div className={`mb-5 flex items-center gap-3 px-4 py-3.5 rounded-2xl border-2 ${
-        paymentMode === 'razorpay'
-          ? 'border-orange-200 bg-orange-50'
-          : 'border-blue-200 bg-blue-50'
-      }`}>
+      <div className={`mb-5 flex items-center gap-3 px-4 py-3.5 rounded-2xl border-2 ${paymentMode === 'razorpay'
+        ? 'border-orange-200 bg-orange-50'
+        : 'border-blue-200 bg-blue-50'
+        }`}>
         <div className="text-2xl leading-none">{paymentMode === 'razorpay' ? '🇮🇳' : '🌍'}</div>
         <div className="flex-1 min-w-0">
           <p className="text-[12.5px] font-black text-gray-900 leading-tight">
@@ -1180,9 +1191,8 @@ function Step3({ route, passengers, onBack }: { route: RouteData; passengers: Pa
               : 'Visa · Mastercard · Amex · Apple Pay'}
           </p>
         </div>
-        <div className={`shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black ${
-          paymentMode === 'razorpay' ? 'bg-orange-100 text-orange-600' : 'bg-blue-100 text-blue-600'
-        }`}>
+        <div className={`shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black ${paymentMode === 'razorpay' ? 'bg-orange-100 text-orange-600' : 'bg-blue-100 text-blue-600'
+          }`}>
           <CheckCircle2 size={10} />
           Auto-detected
         </div>
@@ -1196,33 +1206,33 @@ function Step3({ route, passengers, onBack }: { route: RouteData; passengers: Pa
           borderColor: paymentMode === 'stripe' ? '#bfdbfe' : '#fed7aa',
         }}
       >
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-gray-700 text-sm font-semibold">Total Amount</p>
-          <p className="text-gray-400 text-xs mt-0.5">
-            {formatInr(currencyInfo.price)} × {passengers.length} passenger{passengers.length > 1 ? 's' : ''}
-            {' '}({currencyInfo.code})
-          </p>
-        </div>
-        <div className="text-right">
-          {promo && <p className="text-xs text-gray-400 line-through">{formatInr(currencyInfo.price * passengers.length)}</p>}
-          <p className={`font-black text-2xl ${paymentMode === 'stripe' ? 'text-blue-500' : 'text-orange-500'}`}>
-            {formatInr(payTotal)}
-          </p>
-        </div>
-      </div>
-      {(() => {
-        const { base, gst } = gstBreakdown(payTotal)
-        return (
-          <div className="mt-3 pt-3 border-t border-orange-200/70 space-y-1 text-xs text-gray-600">
-            <div className="flex justify-between"><span>Base price</span><span className="font-semibold">{formatInr(base)}</span></div>
-            <div className="flex justify-between"><span>GST (18%)</span><span className="font-semibold">{formatInr(gst)}</span></div>
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-gray-700 text-sm font-semibold">Total Amount</p>
+            <p className="text-gray-400 text-xs mt-0.5">
+              {formatInr(currencyInfo.price)} × {passengers.length} passenger{passengers.length > 1 ? 's' : ''}
+              {' '}({currencyInfo.code})
+            </p>
           </div>
-        )
-      })()}
-      <div className="mt-3">
-        <PromoCodeBox endpoint={`${API}/flight/validate-coupon`} body={{ passengerCount: passengers.length }} applied={promo} onChange={setPromo} />
-      </div>
+          <div className="text-right">
+            {promo && <p className="text-xs text-gray-400 line-through">{formatInr(currencyInfo.price * passengers.length)}</p>}
+            <p className={`font-black text-2xl ${paymentMode === 'stripe' ? 'text-blue-500' : 'text-orange-500'}`}>
+              {formatInr(payTotal)}
+            </p>
+          </div>
+        </div>
+        {(() => {
+          const { base, gst } = gstBreakdown(payTotal)
+          return (
+            <div className="mt-3 pt-3 border-t border-orange-200/70 space-y-1 text-xs text-gray-600">
+              <div className="flex justify-between"><span>Base price</span><span className="font-semibold">{formatInr(base)}</span></div>
+              <div className="flex justify-between"><span>GST (18%)</span><span className="font-semibold">{formatInr(gst)}</span></div>
+            </div>
+          )
+        })()}
+        <div className="mt-3">
+          <PromoCodeBox endpoint={`${API}/flight/validate-coupon`} body={{ passengerCount: passengers.length }} applied={promo} onChange={setPromo} />
+        </div>
       </div>
 
       {/* Stripe Card Element */}
@@ -1358,22 +1368,22 @@ export default function FlightReservationPage() {
 
 
   const HOW_IT_WORKS = [
-    { title: 'Fill Your Details',       desc: 'Enter your flight route, travel dates, and passenger information in under 2 minutes.',    icon: FileCheck,    color: '#F97316' },
-    { title: 'We Create Your Ticket',   desc: 'Our team generates a verifiable flight reservation for your visa application and sends it to you.', icon: Plane, color: '#3B82F6' },
-    { title: 'Receive & Apply',         desc: 'Get your ticket by email and attach it to your visa application. Done!',                  icon: CheckCircle2, color: '#22C55E' },
+    { title: 'Enter Your Details', desc: 'Choose your flight route, select your travel dates and provide your passenger details.', icon: FileCheck, color: '#F97316' },
+    { title: 'We Reserve Your Flight', desc: 'Our team arranges a genuine flight reservation with a real booking reference.', icon: Plane, color: '#3B82F6' },
+    { title: 'Ready to Apply', desc: 'Use your flight reservation as a supporting document for your visa application, where required.', icon: CheckCircle2, color: '#22C55E' },
   ]
 
   const FAQS = [
-    { q: 'Is this a real flight booking?',     a: 'No — it\'s a verifiable flight reservation specifically created for visa application purposes. It provides authentic reservation details for visa processing without requiring an expensive confirmed ticket upfront.' },
-    { q: 'Will the embassy accept this?',      a: 'Yes. Our tickets are accepted by all major embassies including Schengen, UAE, UK, Singapore, USA, and more.' },
-    { q: 'How will I receive my ticket?',      a: 'Your ticket is delivered straight to your email inbox once it\'s ready. Our team prepares it as quickly as possible.' },
-    { q: 'What if my visa is rejected?',       a: 'Our ₹999 service fee is non-refundable as we create and deliver the ticket regardless of visa outcome. We do offer free revisions on ticket details.' },
+    { q: 'Is this a real flight booking?', a: 'No — it\'s a verifiable flight reservation specifically created for visa application purposes. It provides authentic reservation details for visa processing without requiring an expensive confirmed ticket upfront.' },
+    { q: 'Will the embassy accept this?', a: 'Requirements differ by embassy. Many embassies accept a flight reservation for visa purposes, but some ask for a confirmed paid ticket. Please check your embassy\'s current requirements; we cannot guarantee acceptance.' },
+    { q: 'How will I receive my ticket?', a: 'Your ticket is delivered straight to your email inbox once it\'s ready. Our team prepares it as quickly as possible.' },
+    { q: 'What if my visa is rejected?', a: 'Our ₹999 service fee is non-refundable as we create and deliver the ticket regardless of visa outcome. We do offer free revisions on ticket details.' },
   ]
 
   const TESTIMONIALS = [
     { name: 'Priya S.', dest: 'Schengen Visa', text: 'Got my flight reservation in my inbox within minutes. Accurate route details and very responsive support.', stars: 5 },
-    { name: 'Rahul M.', dest: 'UAE Visa',      text: 'Super fast delivery and clean layout. Customer service answered all my questions right away.', stars: 5 },
-    { name: 'Anjali K.', dest: 'UK Visa',      text: 'Third time using this service for my visa files. Always reliable, always fast. Worth every rupee!', stars: 5 },
+    { name: 'Rahul M.', dest: 'UAE Visa', text: 'Super fast delivery and clean layout. Customer service answered all my questions right away.', stars: 5 },
+    { name: 'Anjali K.', dest: 'UK Visa', text: 'Third time using this service for my visa files. Always reliable, always fast. Worth every rupee!', stars: 5 },
   ]
 
   return (
@@ -1491,8 +1501,7 @@ export default function FlightReservationPage() {
               >
                 {[
                   { Icon: BadgeCheck, label: 'Embassy Verified', color: '#22C55E', bg: '#f0fdf4', border: '#bbf7d0' },
-                  { Icon: Mail,       label: 'Inbox Delivery',   color: '#3B82F6', bg: '#eff6ff', border: '#bfdbfe' },
-                  { Icon: Shield,     label: '100% Secure',      color: '#8B5CF6', bg: '#f5f3ff', border: '#ddd6fe' },
+                  { Icon: Mail, label: 'Inbox Delivery', color: '#3B82F6', bg: '#eff6ff', border: '#bfdbfe' },
                 ].map(({ Icon, label, color, bg, border }) => (
                   <motion.div
                     key={label}
@@ -1627,7 +1636,7 @@ export default function FlightReservationPage() {
               <div className="mt-4 px-4 py-3.5 rounded-2xl bg-green-50 border border-green-100 flex items-start gap-3">
                 <CheckCircle2 size={16} className="text-green-500 shrink-0 mt-0.5" />
                 <p className="text-gray-600 text-[12px] leading-relaxed">
-                  Your ticket is <strong className="text-gray-800">100% embassy-accepted</strong> and will be delivered to your inbox after booking.
+                  You will receive a <strong className="text-gray-800">genuine flight reservation with a real PNR .</strong>
                 </p>
               </div>
             </motion.div>
@@ -1674,47 +1683,7 @@ export default function FlightReservationPage() {
                   </div>
                 </div>
                 <h3 className="text-[15px] font-black text-gray-900 mb-2">{title}</h3>
-                <p className="text-gray-500 text-sm leading-relaxed max-w-[200px]">{desc}</p>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── Testimonials ── */}
-      <section className="py-16 px-4 sm:px-6 bg-white border-t border-gray-100">
-        <div className="max-w-5xl mx-auto">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="text-center mb-10"
-          >
-            <h2 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">What Our Customers Say</h2>
-          </motion.div>
-
-          <div className="grid sm:grid-cols-3 gap-5">
-            {TESTIMONIALS.map(({ name, dest, text, stars }, i) => (
-              <motion.div
-                key={name}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: i * 0.1 }}
-                whileHover={{ y: -4 }}
-                className="bg-white rounded-2xl p-5 border border-gray-100"
-                style={{ boxShadow: '0 4px 20px rgba(0,0,0,0.06)' }}
-              >
-                <div className="flex gap-0.5 mb-3">
-                  {Array.from({ length: stars }).map((_, j) => (
-                    <Star key={j} size={13} className="text-orange-400 fill-orange-400" />
-                  ))}
-                </div>
-                <p className="text-gray-600 text-sm leading-relaxed mb-4">"{text}"</p>
-                <div>
-                  <p className="text-gray-900 font-bold text-[13px]">{name}</p>
-                  <p className="text-gray-400 text-[11px]">{dest}</p>
-                </div>
+                <p className="text-gray-500 text-sm leading-relaxed max-w-[260px]">{desc}</p>
               </motion.div>
             ))}
           </div>

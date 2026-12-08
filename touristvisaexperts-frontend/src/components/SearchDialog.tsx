@@ -63,7 +63,7 @@ export default function SearchDialog({ open, onClose }: { open: boolean; onClose
     const pages: Result[] = [
       { id: 'p-about', group: 'Pages', title: 'About Us', keywords: 'company who we are story', Icon: Info, run: go(() => nav.navigateTo('about-us')) },
       { id: 'p-account', group: 'Pages', title: 'Login / Sign Up', subtitle: 'Client portal — track your application', keywords: 'login sign in sign up register account portal status track dashboard', Icon: UserCircle2, run: go(nav.openClientPortal) },
-      { id: 'p-contact', group: 'Pages', title: 'Contact Us', subtitle: 'Phone, email, WhatsApp & address', keywords: 'phone email whatsapp address reach', Icon: Headphones, run: go(() => nav.navigateTo('contact')) },
+      { id: 'p-contact', group: 'Pages', title: 'Contact Us', subtitle: 'Registered office & enquiry form', keywords: 'contact enquiry form address reach', Icon: Headphones, run: go(() => nav.navigateTo('contact')) },
       { id: 'p-terms', group: 'Pages', title: 'Terms & Conditions', keywords: 'terms service legal', Icon: Scale, run: go(() => navigate('/terms')) },
       { id: 'p-refund', group: 'Pages', title: 'Refund & Cancellation Policy', keywords: 'refund cancel cancellation policy', Icon: Scale, run: go(() => navigate('/refund-policy')) },
       { id: 'p-privacy', group: 'Pages', title: 'Privacy Policy', keywords: 'privacy data personal', Icon: Scale, run: go(() => navigate('/privacy')) },

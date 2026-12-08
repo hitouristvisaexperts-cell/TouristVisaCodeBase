@@ -23,7 +23,7 @@ const SECTIONS: LegalSection[] = [
   },
   {
     title: '4. Deletion Requests',
-    content: 'You may request deletion of your data at any time by writing to support@touristvisaexperts.com (copy hitouristvisaexperts@gmail.com). We will act on valid requests within the timelines required by law, except where law requires retention, or an ongoing case, dispute, or chargeback exists. After retention ends, data is securely deleted or anonymised.\n\nYou are responsible for keeping copies of your own original documents. We are not a permanent document repository.',
+    content: 'You may request deletion of your data at any time through our official privacy contact channel. We will act on valid requests within the timelines required by law, except where law requires retention, or an ongoing case, dispute, or chargeback exists. After retention ends, data is securely deleted or anonymised.\n\nYou are responsible for keeping copies of your own original documents. We are not a permanent document repository.',
   },
   {
     title: '5. Where Data Lives',

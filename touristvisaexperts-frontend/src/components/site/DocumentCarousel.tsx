@@ -16,7 +16,7 @@ const DOC_ITEMS = [
     label: "Application Form",
     color: "#3B82F6",
     image: "https://images.unsplash.com/photo-1554224155-6726b3ff858f?q=80&w=1200&auto=format&fit=crop",
-    description: "Accurately filled visa application forms — no errors, no rejections due to clerical mistakes.",
+    description: "Visa application forms completed carefully and checked before submission.",
   },
   {
     id: "bank",

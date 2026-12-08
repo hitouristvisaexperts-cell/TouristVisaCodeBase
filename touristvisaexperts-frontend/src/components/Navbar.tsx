@@ -17,7 +17,7 @@ const NAV_LINKS = [
   { label: 'Home',       target: 'home',      hasDropdown: false },
   { label: 'About Us',   target: 'about-us',  hasDropdown: false },
   { label: 'Services',   target: 'services',  hasDropdown: false },
-  { label: 'Resources',  target: 'resources', hasDropdown: false },
+  { label: 'Blog',       target: 'blog',      hasDropdown: false },
   { label: 'Contact Us', target: 'contact',   hasDropdown: false },
 ]
 
@@ -40,7 +40,7 @@ export default function Navbar() {
   const { navigateTo, openFlightReservation, openClientPortal, openRejectedVisa } = useNavigation()
   const { user } = useClientSession()
   // Signed-in clients see their first name; everyone else goes to the portal's login / sign-up page
-  const accountLabel = user ? user.name.split(' ')[0] : 'Login / Sign Up'
+  const accountLabel = user?.name ? user.name.split(' ')[0] : 'Login / Sign Up'
 
   const handleNav = (target: string) => {
     navigateTo(target)

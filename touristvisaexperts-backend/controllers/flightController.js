@@ -1,6 +1,6 @@
 const FlightReservation = require('../models/FlightReservation');
 const sendEmail = require('../utils/sendEmail');
-const { getPrices, clampApplicants, findCoupon, applyCoupon } = require('../utils/pricing');
+const { getPrices, clampApplicants, findCoupon, applyCoupon, withGstPaise, withGstRupees } = require('../utils/pricing');
 const { razorpayClient, isValidSignature, fetchOrder, orderKind, claimPayment, finishPayment, releasePayment } = require('../utils/razorpayHelper');
 
 // ─── Create Razorpay order for a flight reservation ──────────────────────────
@@ -16,7 +16,7 @@ exports.createOrder = async (req, res) => {
       if (!coupon) return res.status(400).json({ success: false, message: 'This promo code is not valid for flight tickets.' });
     }
     const order = await razorpayClient().orders.create({
-      amount: applyCoupon(coupon, flightPerPassenger * 100, count),
+      amount: applyCoupon(coupon, withGstPaise(flightPerPassenger), count),
       currency: 'INR',
       receipt: `flt_${Date.now()}`,
       notes: { kind: 'flight', type: 'flight_reservation', passengers: String(count), coupon: coupon?.code || '' },
@@ -30,7 +30,7 @@ exports.createOrder = async (req, res) => {
         currency: order.currency,
         keyId: process.env.RAZORPAY_KEY_ID,
         passengerCount: count,
-        originalAmount: flightPerPassenger * count * 100,
+        originalAmount: withGstPaise(flightPerPassenger) * count,
         couponApplied: !!coupon,
       },
     });
@@ -56,7 +56,7 @@ exports.validateCoupon = async (req, res) => {
     const coupon = await findCoupon(req.body?.coupon, 'flight');
     if (!coupon) return res.status(400).json({ success: false, message: 'This promo code is not valid for flight tickets.' });
     const { flightPerPassenger } = await getPrices();
-    res.json({ success: true, code: coupon.code, originalAmount: flightPerPassenger * count * 100, finalAmount: applyCoupon(coupon, flightPerPassenger * 100, count) });
+    res.json({ success: true, code: coupon.code, originalAmount: withGstPaise(flightPerPassenger) * count, finalAmount: applyCoupon(coupon, withGstPaise(flightPerPassenger), count) });
   } catch {
     res.status(500).json({ success: false, message: 'Could not check the promo code. Please try again.' });
   }
@@ -99,7 +99,7 @@ exports.verifyPayment = async (req, res) => {
       passengers: paxList,
       contactEmail: (contactEmail || paxList[0]?.email || '').toLowerCase().trim(),
       contactPhone,
-      amount: order ? order.amount / 100 : (await getPrices()).flightPerPassenger * Math.max(1, paxList.length),
+      amount: order ? order.amount / 100 : withGstRupees(flightPerPassenger) * Math.max(1, paxList.length),
       paymentId: razorpay_payment_id,
       orderId: razorpay_order_id,
       isPaid: true,

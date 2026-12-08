@@ -150,7 +150,7 @@ const INCLUDES = [
   {
     icon: FileText,
     title: 'Application Form Filling',
-    desc: 'Our experts fill every field accurately — no mistakes, no rejections due to form errors.',
+    desc: 'Our specialists help you complete each application form carefully and check it before submission.',
     color: '#3B82F6',
     bg: 'linear-gradient(135deg,#EFF6FF,#DBEAFE)',
   },
@@ -164,7 +164,7 @@ const INCLUDES = [
   {
     icon: Plane,
     title: 'Flight Ticket Reservations',
-    desc: 'Dummy flight tickets for visa purposes — 100% verifiable by embassies. Paid tickets arranged on request.',
+    desc: 'Genuine flight reservations (unpaid holds with a real PNR) for visa applications. Paid tickets arranged on request.',
     color: '#F97316',
     bg: 'linear-gradient(135deg,#FFF7ED,#FED7AA)',
     note: '* Dummy tickets are not paid tickets. Some embassies require confirmed tickets.',
@@ -255,14 +255,6 @@ const NOTES = [
     title: 'Dummy vs Paid Flight Tickets',
     text: 'Dummy tickets are verifiable reservations — not paid bookings. Most embassies accept them, but some (e.g. USA) may require confirmed paid tickets.',
   },
-  {
-    icon: MessageCircle,
-    color: '#22C55E',
-    bg: '#F0FDF4',
-    border: '#BBF7D0',
-    title: 'Customer Care Available',
-    text: 'Reach our Customer Care on Instagram for any questions before or after payment. Your dedicated expert is also reachable via WhatsApp.',
-  },
 ]
 
 /* ─── FAQ ──────────────────────────────────────────── */
@@ -281,7 +273,7 @@ const FAQS = [
   },
   {
     q: 'How do I contact my assigned visa expert?',
-    a: 'After payment, your dedicated expert will reach out directly via WhatsApp/phone. You can also reach our customer care on Instagram for any queries.',
+    a: 'After payment, your assigned visa assistance specialist will contact you using the contact details you provide.',
   },
   {
     q: 'Are the hotel and travel bookings refundable?',
@@ -504,7 +496,7 @@ function CheckoutModal({ pkg, onClose }: { pkg: 'essential'|'complete'; onClose:
               <label className="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-1.5">Phone Number</label>
               <div className="flex items-center border border-gray-200 rounded-xl transition-all focus-within:border-orange-400 focus-within:ring-2 focus-within:ring-orange-100">
                 <CountryCodeSelect value={phoneCode} onChange={setPhoneCode} className="pl-4 pr-2.5 py-3 text-sm text-gray-700 border-r border-gray-200" />
-                <input type="tel" inputMode="numeric" maxLength={phoneMaxDigits(phoneCode)} className="flex-1 min-w-0 bg-transparent px-3 py-3 text-sm text-gray-900 outline-none font-medium placeholder:text-gray-400" placeholder="98765 43210" value={form.phone} onChange={e => set('phone', cleanPhone(phoneCode, e.target.value))} />
+                <input type="tel" inputMode="numeric" maxLength={phoneMaxDigits(phoneCode)} className="flex-1 min-w-0 bg-transparent px-3 py-3 text-sm text-gray-900 outline-none font-medium placeholder:text-gray-400" placeholder="Enter your mobile number" value={form.phone} onChange={e => set('phone', cleanPhone(phoneCode, e.target.value))} />
               </div>
             </div>
             <div className="col-span-2">

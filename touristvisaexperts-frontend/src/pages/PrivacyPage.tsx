@@ -38,10 +38,10 @@ const SECTIONS: LegalSection[] = [
     ],
     after: `Publicly available information is not treated as sensitive. Providing certain information is necessary to access some services. If required data is not provided, we may not be able to process your request.
 
-**2.2 Usage Data**
+2.2 Usage Data
 When you visit or interact with our website, we automatically collect certain technical information including IP address, browser type and version, pages visited, date and time of visit, time spent on pages, device identifiers, and diagnostic and performance data. For mobile users we may also collect mobile device type, unique device identifier, mobile operating system, mobile browser type, and mobile IP address.
 
-**2.3 Device Permissions**
+2.3 Device Permissions
 During the visa application process, you may upload documents through the website. For this purpose we may request permission to access your camera or photo gallery/storage. These permissions are only used for document upload purposes. Access can be managed through your device settings.`,
   },
   {
@@ -86,7 +86,7 @@ During the visa application process, you may upload documents through the websit
       'Withdraw consent for data processing',
     ],
     listIntro: 'You have the right to:',
-    after: 'To submit a request, contact: support@touristvisaexperts.com\n\nIdentity verification may be required before processing requests.',
+    after: 'Identity verification may be required before processing requests.',
   },
   {
     title: '6. Data Retention',

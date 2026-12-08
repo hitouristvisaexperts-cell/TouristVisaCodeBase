@@ -81,6 +81,13 @@ export function loadPrices(): Promise<boolean> {
 
 const round2 = (n: number) => Math.round(n * 100) / 100
 
+/** Adds 18% GST on top of a base amount. */
+export function addGst(baseAmount: number) {
+  const base = round2(baseAmount)
+  const gst = round2(base * GST_RATE)
+  return { base, gst, total: round2(base + gst) }
+}
+
 /** Splits a GST-inclusive total into base amount + GST. */
 export function gstBreakdown(totalInclGst: number) {
   const base = round2(totalInclGst / (1 + GST_RATE))

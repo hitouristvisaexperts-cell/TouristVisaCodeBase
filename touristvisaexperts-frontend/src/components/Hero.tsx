@@ -12,8 +12,10 @@ const COUNTRIES = [
 export const DESTINATIONS = [
   // Main destinations
   { label: 'Schengen',    flag: '🇪🇺', code: 'eu' },
-  { label: 'USA',         flag: '🇺🇸', code: 'us' },
   { label: 'UK',          flag: '🇬🇧', code: 'gb' },
+  { label: 'France',      flag: '🇫🇷', code: 'fr' },
+  { label: 'Switzerland', flag: '🇨🇭', code: 'ch' },
+  { label: 'USA',         flag: '🇺🇸', code: 'us' },
   { label: 'Canada',      flag: '🇨🇦', code: 'ca' },
   { label: 'Australia',   flag: '🇦🇺', code: 'au' },
   { label: 'New Zealand', flag: '🇳🇿', code: 'nz' },
@@ -28,7 +30,6 @@ export const DESTINATIONS = [
   { label: 'Denmark',        flag: '🇩🇰', code: 'dk' },
   { label: 'Estonia',        flag: '🇪🇪', code: 'ee' },
   { label: 'Finland',        flag: '🇫🇮', code: 'fi' },
-  { label: 'France',         flag: '🇫🇷', code: 'fr' },
   { label: 'Germany',        flag: '🇩🇪', code: 'de' },
   { label: 'Greece',         flag: '🇬🇷', code: 'gr' },
   { label: 'Hungary',        flag: '🇭🇺', code: 'hu' },
@@ -48,11 +49,10 @@ export const DESTINATIONS = [
   { label: 'Slovenia',       flag: '🇸🇮', code: 'si' },
   { label: 'Spain',          flag: '🇪🇸', code: 'es' },
   { label: 'Sweden',         flag: '🇸🇪', code: 'se' },
-  { label: 'Switzerland',    flag: '🇨🇭', code: 'ch' },
 ]
 
 const POPULAR_FROM = ['India', 'UK', 'USA', 'Europe']
-const POPULAR_TO   = ['Schengen', 'USA', 'UK', 'Canada', 'Australia', 'New Zealand', 'Turkey']
+const POPULAR_TO   = ['Schengen', 'UK', 'France', 'Switzerland', 'USA', 'Canada', 'Australia', 'New Zealand', 'Turkey']
 
 type Option = { label: string; flag: string; code: string }
 
@@ -263,8 +263,7 @@ export default function Hero({ onCheck }: HeroProps) {
 
       <div className={styles.bgPanel} aria-hidden="true">
         <img
-          src="/hero-image.webp"
-          srcSet="/hero-image-800.webp 800w, /hero-image.webp 1535w"
+          src="/hero-bg.jpg"
           sizes="(max-width: 768px) 100vw, 65vw"
           width={1535}
           height={1024}
@@ -278,12 +277,7 @@ export default function Hero({ onCheck }: HeroProps) {
         <div className={styles.topRow}>
           <div className={styles.content}>
 
-            <div className={styles.badge}>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="#F97316">
-                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
-              </svg>
-              #1 Visa Assistance Company
-            </div>
+            
 
             <h1 className={styles.heading}>
               Making Your Travel
@@ -291,8 +285,7 @@ export default function Hero({ onCheck }: HeroProps) {
             </h1>
 
             <p className={styles.desc}>
-              Expert visa assistance with meticulous document preparation and
-              end-to-end guidance.
+             Expert visa guidance, clear documentation and dedicated support for your next journey
             </p>
 
             <div className={styles.formCard}>
@@ -350,41 +343,7 @@ export default function Hero({ onCheck }: HeroProps) {
                 </svg>
               </button>
 
-              <div className={styles.checkBtnSub}>
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" strokeWidth="2">
-                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-                  <path d="M7 11V7a5 5 0 0110 0v4"/>
-                </svg>
-                Takes less than 30 seconds
-              </div>
-
-              <div className={styles.trustRow}>
-                <div className={styles.trustItem}>
-                  <div className={styles.trustIcon}>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#22C55E" strokeWidth="2.2">
-                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-                      <polyline points="9 12 11 14 15 10"/>
-                    </svg>
-                  </div>
-                  <div>
-                    <div className={styles.trustTitle}>100% Secure &amp; Confidential</div>
-                    <div className={styles.trustSub}>Your information is safe with us.</div>
-                  </div>
-                </div>
-                <div className={styles.trustDivider} />
-                <div className={styles.trustItem}>
-                  <div className={styles.avatarGroup}>
-                    <img src="https://i.pravatar.cc/32?img=1" className={styles.avatar} alt="Traveler avatar" />
-                    <img src="https://i.pravatar.cc/32?img=2" className={styles.avatar} alt="Traveler avatar" />
-                    <img src="https://i.pravatar.cc/32?img=3" className={styles.avatar} alt="Traveler avatar" />
-                    <img src="https://i.pravatar.cc/32?img=4" className={styles.avatar} alt="Traveler avatar" />
-                  </div>
-                  <div>
-                    <div className={styles.trustTitle}>Trusted by 2,500+ Travelers</div>
-                    <div className={styles.trustSub}>Join thousands of happy travelers.</div>
-                  </div>
-                </div>
-              </div>
+              
             </div>
 
           </div>

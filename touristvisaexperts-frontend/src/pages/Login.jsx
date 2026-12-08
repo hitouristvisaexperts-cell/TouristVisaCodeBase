@@ -74,7 +74,7 @@ export default function Login() {
 
       // Dedicated Admin Login handles administrators
       if (data.user?.role === 'admin') {
-        setError('Admin accounts must sign in via the Admin Login page (/admin/login).')
+        setError('Admin accounts must sign in via the designated Admin portal.')
         return
       }
 

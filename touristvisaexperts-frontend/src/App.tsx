@@ -5,6 +5,7 @@ import ProtectedRoute from './components/layout/ProtectedRoute'
 import AppLayout from './components/layout/AppLayout'
 import { useEffect } from 'react'
 import { getMe } from './api/auth'
+import { ADMIN_LOGIN_PATH } from './lib/routeToken'
 
 // Auth Pages
 import Login from './pages/Login'
@@ -30,6 +31,7 @@ import AdminPricing from './pages/admin/Pricing'
 import AdminEnquiries from './pages/admin/Enquiries'
 import AdminTestimonials from './pages/admin/Testimonials'
 import AdminRefunds from './pages/admin/Refunds'
+import AdminDestinations from './pages/admin/Destinations'
 
 // Manager Pages
 import ManagerDashboard from './pages/manager/Dashboard'
@@ -96,7 +98,7 @@ export default function App() {
         <Routes>
           {/* ── Authentication Routes ── */}
           <Route path="/login" element={<Login />} />
-          <Route path="/admin/login" element={<AdminLogin />} />
+          <Route path={ADMIN_LOGIN_PATH} element={<AdminLogin />} />
           <Route path="/register" element={<Register />} />
           <Route path="/auth" element={<AuthCallback />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
@@ -109,7 +111,7 @@ export default function App() {
 
           {/* ── Admin Dashboard & Management Routes ── */}
           <Route path="/admin" element={
-            <ProtectedRoute roles={['admin']} loginPath="/admin/login">
+            <ProtectedRoute roles={['admin']} loginPath="/">
               <AppLayout />
             </ProtectedRoute>
           }>
@@ -129,6 +131,7 @@ export default function App() {
             <Route path="flight-orders" element={<AdminFlightOrders />} />
             <Route path="articles" element={<AdminArticles />} />
             <Route path="testimonials" element={<AdminTestimonials />} />
+            <Route path="destinations" element={<AdminDestinations />} />
           </Route>
 
           {/* ── Manager Routes ── */}

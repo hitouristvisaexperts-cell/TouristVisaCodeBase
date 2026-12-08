@@ -44,7 +44,7 @@ const fadeUp = {
 export const AboutStory = () => (
   <div className="bg-white">
     {/* Intro */}
-    <section className="container mx-auto max-w-4xl px-4 pt-16 pb-12 text-center sm:pt-24">
+    <section className="container mx-auto max-w-4xl px-4 pt-10 pb-8 text-center sm:pt-12">
       <motion.p {...fadeUp} transition={{ duration: 0.5 }} className="text-xs font-bold uppercase tracking-[0.25em] text-orange-500">
         Start your journey
       </motion.p>
@@ -57,7 +57,7 @@ export const AboutStory = () => (
     </section>
 
     {/* Our Story */}
-    <section className="container mx-auto max-w-5xl px-4 py-12">
+    <section className="container mx-auto max-w-5xl px-4 py-8">
       <div className="grid items-start gap-10 rounded-[2rem] bg-gradient-to-br from-[#0f2a6e] to-[#060d1a] p-8 text-white shadow-xl md:grid-cols-[0.8fr_1.2fr] md:p-12">
         <motion.div {...fadeUp} transition={{ duration: 0.6 }}>
           <p className="text-xs font-bold uppercase tracking-[0.25em] text-orange-400">Our Story</p>
@@ -103,7 +103,7 @@ export const AboutStory = () => (
       </div>
     </section>
 
-    {/* Why Travelers Choose Us */}
+    {/* Why Travelers Choose Us
     <section className="container mx-auto max-w-4xl px-4 pt-12 pb-20">
       <motion.h3 {...fadeUp} transition={{ duration: 0.5 }} className="text-center text-3xl font-black tracking-tight text-slate-900">
         Why Travelers Choose Us
@@ -125,6 +125,6 @@ export const AboutStory = () => (
           </motion.li>
         ))}
       </ul>
-    </section>
+    </section> */}
   </div>
 );
