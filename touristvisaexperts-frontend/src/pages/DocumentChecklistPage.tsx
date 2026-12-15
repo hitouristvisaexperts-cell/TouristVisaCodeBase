@@ -1,7 +1,7 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import Navbar from '../components/Navbar'
 import { Footer } from '../components/site/Footer'
-import { useNavigation } from '../context/NavigationContext'
 import { FileText, CheckCircle2, ArrowRight, Search, Globe, AlertTriangle } from 'lucide-react'
 
 /* ─── Data ──────────────────────────────────────────────────────────── */
@@ -235,7 +235,6 @@ const STANDARD_DOCS = [
 
 /* ─── Component ─────────────────────────────────────────────────────── */
 export default function DocumentChecklistPage() {
-  const { openVisaAssistance, openConsultation } = useNavigation()
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<'all' | 'UK' | 'India'>('all')
 
@@ -404,19 +403,19 @@ export default function DocumentChecklistPage() {
             Our specialists review your specific situation and tell you exactly what to prepare — no guesswork.
           </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <button
-              onClick={openVisaAssistance}
+            <Link
+              to="/visa-assistance"
               className="inline-flex items-center justify-center gap-2 px-7 py-4 rounded-2xl text-white text-[14px] font-black transition-all hover:scale-[1.02]"
               style={{ background: 'linear-gradient(135deg,#1d4ed8,#1e40af)', boxShadow: '0 8px 24px rgba(29,78,216,0.35)' }}
             >
               Get Expert Help <ArrowRight size={15} />
-            </button>
-            <button
-              onClick={openConsultation}
+            </Link>
+            <Link
+              to="/consultation"
               className="inline-flex items-center justify-center gap-2 px-7 py-4 rounded-2xl text-gray-800 text-[14px] font-black border-2 border-gray-200 bg-white transition-all hover:shadow-md"
             >
               Book a Consultation
-            </button>
+            </Link>
           </div>
         </div>
       </section>

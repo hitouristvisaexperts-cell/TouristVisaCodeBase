@@ -1,6 +1,9 @@
 import { useState, useCallback, useEffect, useLayoutEffect, lazy, Suspense } from 'react'
-import { useNavigate, useLocation } from 'react-router'
+import { Link, useNavigate, useLocation } from 'react-router'
 import { Toaster } from 'sonner'
+import { SeoHead } from './components/SeoHead'
+import { getRouteSeoMeta } from './lib/seoMetadata'
+import { findArticleBySlug, getArticleSlug } from './lib/articleSlug'
 import Navbar from './components/Navbar'
 import Hero from './components/Hero'
 import { JourneyBanner } from './components/site/JourneyBanner'
@@ -81,6 +84,8 @@ const PATH_TO_PAGE: Record<string, ActivePage> = {
 const VISA_URL_RE = /^\/(?:(IN|GB|US|EU|OT)\/)?visa\/(.+?)touristvisa$/i
 // Checkout URL pattern: /checkout/{dest}touristvisa (legacy: /checkout/{fromCode}/...)
 const CHECKOUT_URL_RE = /^\/checkout\/(?:(IN|GB|US|EU|OT)\/)?(.+?)touristvisa$/i
+// Individual blog post URL pattern: /blog/{slug}
+const BLOG_ARTICLE_RE = /^\/blog\/([^/]+)\/?$/i
 const FROM_CODE_MAP: Record<string, { name: string; flag: string }> = {
   IN: { name: 'India',  flag: '🇮🇳' },
   GB: { name: 'UK',     flag: '🇬🇧' },
@@ -162,6 +167,7 @@ function App() {
   const [rejectedTierChoice, setRejectedTierChoice] = useState<'standard' | 'guarantee' | null>(null) // eslint-disable-line @typescript-eslint/no-unused-vars
   void rejectedTierChoice
   const [currentArticle, setCurrentArticle] = useState<ArticleData | null>(null)
+  const [blogArticles, setBlogArticles]     = useState<ArticleData[] | null>(null)
   const [detectedFrom, setDetectedFrom]     = useState<{ name: string; flag: string }>({ name: 'India', flag: '🇮🇳' })
   // Live prices from the admin portal: once loaded, bump a counter so every page re-renders with them
   const [, setPricesVersion] = useState(0)
@@ -181,9 +187,12 @@ function App() {
     if (m) navigate(m[2] || '/', { replace: true })
   }, [location.pathname, navigate])
 
+  const isValidVisaSlug = (slug: string) => Object.keys(DEST_FLAG_MAP).some(k => k.toLowerCase() === slug.toLowerCase())
+
   // Parse visa destination URL: /visa/{dest}touristvisa
-  const visaUrlMatch = location.pathname.match(VISA_URL_RE)
-  if (visaUrlMatch && !visaPage) {
+  const rawVisaUrlMatch = location.pathname.match(VISA_URL_RE)
+  const visaUrlMatch = rawVisaUrlMatch && isValidVisaSlug(rawVisaUrlMatch[2]) ? rawVisaUrlMatch : null
+  if (visaUrlMatch && (!visaPage || toUrlSlug(visaPage.to).toLowerCase() !== visaUrlMatch[2].toLowerCase())) {
     const fromInfo = visaUrlMatch[1] ? (FROM_CODE_MAP[visaUrlMatch[1].toUpperCase()] || FROM_CODE_MAP.OT) : detectedFrom
     const destSlug = visaUrlMatch[2]
     const destName = fromUrlSlug(destSlug)
@@ -192,7 +201,8 @@ function App() {
   }
 
   // Parse checkout URL: /checkout/{dest}touristvisa
-  const checkoutUrlMatch = location.pathname.match(CHECKOUT_URL_RE)
+  const rawCheckoutUrlMatch = location.pathname.match(CHECKOUT_URL_RE)
+  const checkoutUrlMatch = rawCheckoutUrlMatch && isValidVisaSlug(rawCheckoutUrlMatch[2]) ? rawCheckoutUrlMatch : null
   if (checkoutUrlMatch && !checkoutData) {
     const fromInfo = checkoutUrlMatch[1] ? (FROM_CODE_MAP[checkoutUrlMatch[1].toUpperCase()] || FROM_CODE_MAP.OT) : detectedFrom
     const destSlug = checkoutUrlMatch[2]
@@ -208,12 +218,42 @@ function App() {
     if (legacy) navigate(legacy + location.search, { replace: true })
   }, [location.pathname]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Parse individual blog post URL: /blog/{slug}
+  const blogSlugMatch = location.pathname.match(BLOG_ARTICLE_RE)
+  const blogSlug = blogSlugMatch ? decodeURIComponent(blogSlugMatch[1]).toLowerCase() : null
+
+  // Fetch published articles when visiting /blog/:slug directly or refreshing
+  useEffect(() => {
+    if (!blogSlug) return
+    if (currentArticle && getArticleSlug(currentArticle, blogArticles || undefined) === blogSlug) return
+    if (blogArticles !== null) return
+    const apiBase = import.meta.env.VITE_API_URL || '/api'
+    fetch(`${apiBase}/articles`)
+      .then((r) => r.json())
+      .then((json) => {
+        setBlogArticles(json.success && Array.isArray(json.data) ? json.data : [])
+      })
+      .catch(() => setBlogArticles([]))
+  }, [blogSlug, currentArticle, blogArticles])
+
+  const resolvedArticle: ArticleData | null = blogSlug
+    ? (currentArticle && getArticleSlug(currentArticle, blogArticles || undefined) === blogSlug
+        ? currentArticle
+        : blogArticles
+          ? findArticleBySlug(blogArticles, blogSlug)
+          : null)
+    : currentArticle
+
+  const waitingForBlogArticle = Boolean(blogSlug && !resolvedArticle && blogArticles === null)
+
   // Derive active page from path
   const isKnownRoute = location.pathname === '/' || Boolean(PATH_TO_PAGE[location.pathname])
   const activePage: ActivePage = visaUrlMatch
     ? 'visa-details'
     : checkoutUrlMatch
     ? 'checkout'
+    : blogSlugMatch
+    ? (resolvedArticle || waitingForBlogArticle ? 'article' : 'not-found')
     : isKnownRoute
     ? (PATH_TO_PAGE[location.pathname] ?? 'home')
     : 'not-found'
@@ -249,7 +289,11 @@ function App() {
   }, [go, detectedFrom])
   // The All Visas page was removed — send visitors to the home-page destination picker instead
   const openAllDestinations   = useCallback(() => { navigateTo('home') }, [navigateTo])
-  const openArticle           = useCallback((article: ArticleData) => { setCurrentArticle(article); go('/article') }, [go])
+  const openArticle           = useCallback((article: ArticleData, allArticles?: ArticleData[]) => {
+    if (allArticles) setBlogArticles(allArticles)
+    setCurrentArticle(article)
+    go(`/blog/${getArticleSlug(article, allArticles)}`)
+  }, [go])
   const openVisaAssistance    = useCallback(() => { setVisaPage(null); go('/visa-assistance') }, [go])
   const openConsultation      = useCallback(() => { setVisaPage(null); go('/consultation') }, [go])
   const openFlightReservation = useCallback(() => { setVisaPage(null); go('/flight-reservation') }, [go])
@@ -267,15 +311,28 @@ function App() {
   }, [go])
   const openCheckoutWithRejectedTier = useCallback((tier: 'standard' | 'guarantee') => { setRejectedTierChoice(tier); go('/checkout') }, [go])
 
-  // Data pages without their state → redirect home (but allow Stripe return or URL-encoded checkout)
+  // Data pages without their state → redirect home / blog (allow Stripe return or URL-encoded checkout)
   const hasStripeReturn = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('stripe_session')
   useEffect(() => {
     if (activePage === 'checkout' && !checkoutData && !hasStripeReturn && !checkoutUrlMatch) go('/', { replace: true })
-    if (activePage === 'article' && !currentArticle) go('/', { replace: true })
-  }, [activePage, checkoutData, currentArticle, hasStripeReturn, checkoutUrlMatch])
+    if (location.pathname === '/article') {
+      if (currentArticle) go(`/blog/${getArticleSlug(currentArticle, blogArticles || undefined)}`, { replace: true })
+      else go('/blog', { replace: true })
+    }
+  }, [activePage, location.pathname, checkoutData, currentArticle, blogArticles, hasStripeReturn, checkoutUrlMatch, go])
+
+  const seoMeta = getRouteSeoMeta(
+    activePage,
+    location.pathname,
+    visaPage?.to,
+    resolvedArticle,
+    checkoutData?.visaCountry,
+    blogSlug,
+  )
 
   return (
     <NavigationContext.Provider value={{ navigateTo, openVisaAssistance, openConsultation, openFlightReservation, openCheckout, openClientPortal, openRejectedVisa, openCheckoutWithRejectedTier, openVisaDetails, openAllDestinations, openArticle }}>
+      <SeoHead {...seoMeta} />
       <Toaster richColors position="top-right" />
 
       <Suspense fallback={<PageLoader />}>
@@ -332,8 +389,10 @@ function App() {
         <ConsentPage />
       ) : activePage === 'data-retention' ? (
         <DataRetentionPage />
-      ) : activePage === 'article' && currentArticle ? (
-        <ArticlePage article={currentArticle} />
+      ) : activePage === 'article' && waitingForBlogArticle ? (
+        <PageLoader />
+      ) : activePage === 'article' && resolvedArticle ? (
+        <ArticlePage article={resolvedArticle} />
       ) : activePage === 'client-portal' ? (
         <ClientPortalPage />
       ) : activePage === 'not-found' ? (
@@ -349,20 +408,18 @@ function App() {
               The page you're looking for doesn't exist, has been moved, or the link is incorrect. Head back to explore our visa services.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={() => go('/')}
+              <Link
+                to="/"
                 className="inline-flex items-center gap-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-sm px-6 py-3.5 shadow-lg shadow-orange-500/25 transition-all"
               >
                 Go to Homepage →
-              </button>
-              <button
-                type="button"
-                onClick={() => go('/contact')}
+              </Link>
+              <Link
+                to="/contact"
                 className="inline-flex items-center gap-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-sm px-6 py-3.5 shadow-sm transition-all"
               >
                 Contact Support
-              </button>
+              </Link>
             </div>
           </div>
           <Footer />

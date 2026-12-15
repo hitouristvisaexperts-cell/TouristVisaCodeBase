@@ -1,6 +1,7 @@
 const Stripe = require('stripe');
 const FlightReservation = require('../models/FlightReservation');
 const sendEmail = require('../utils/sendEmail');
+const { validatePassengerTitles } = require('../utils/constants');
 
 // Lazy init — reads env after dotenv loads, not at require time
 const getStripe = () => Stripe(process.env.STRIPE_SECRET_KEY);
@@ -115,6 +116,10 @@ exports.verifyAndSave = async (req, res) => {
 
     // 2. Save reservation
     const paxList = Array.isArray(passengers) ? passengers : [];
+    const titleValidationError = validatePassengerTitles(paxList);
+    if (titleValidationError) {
+      return res.status(400).json({ success: false, message: titleValidationError });
+    }
     const reservation = await FlightReservation.create({
       from, to, departureDate, returnDate,
       tripType: tripType === 'round-trip' ? 'round-trip' : 'one-way',

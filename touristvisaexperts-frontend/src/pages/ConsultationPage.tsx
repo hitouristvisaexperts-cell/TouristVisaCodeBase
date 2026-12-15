@@ -3,7 +3,7 @@ import { motion, useInView, AnimatePresence } from 'motion/react'
 import Navbar from '../components/Navbar'
 import { Footer } from '../components/site/Footer'
 import { toast } from 'sonner'
-import { PRICES, formatInr, addGst } from '../lib/pricing'
+import { PRICES, formatInr, addGst, gstBreakdown } from '../lib/pricing'
 import { downloadPaymentReceiptPdf } from '../lib/receiptPdf'
 import { PromoCodeBox } from '../components/site/PromoCodeBox'
 import { CountryCodeSelect, DEFAULT_DIAL_CODE, withDialCode } from '../components/site/CountryCodeSelect'
@@ -328,9 +328,12 @@ export default function ConsultationPage() {
   }
 
   const [payError, setPayError] = useState('')
+  const [showBreakdown, setShowBreakdown] = useState(false)
   const [promo, setPromo] = useState<{ code: string; amountPaise: number } | null>(null)
   const price = addGst(PRICES.consultation).total
   const payPrice = promo ? promo.amountPaise / 100 : price
+  const baseDisplay = promo ? gstBreakdown(payPrice).base : PRICES.consultation
+  const breakdown = gstBreakdown(payPrice)
 
   // Pay the consultation fee (incl. GST) with Razorpay; the booking is then saved and our team alerted
   const handleSubmit = async (e: React.FormEvent) => {
@@ -344,6 +347,10 @@ export default function ConsultationPage() {
       || phoneError(mobileCode, form.mobile)
       || (!waSameAsMobile && form.whatsapp.trim() ? phoneError(waCode, form.whatsapp, 'WhatsApp number') : '')
     if (problem) { toast.error(problem); return }
+    if (!showBreakdown) {
+      setShowBreakdown(true)
+      return
+    }
     setPayError(''); setLoading(true)
     const API = import.meta.env.VITE_API_URL || '/api'
     try {
@@ -397,7 +404,7 @@ export default function ConsultationPage() {
       <Navbar />
 
       {/* ── Hero Banner ─────────────────────────────────────────────── */}
-      <section
+     <section
         ref={heroRef}
         className="relative overflow-hidden bg-gradient-to-br from-[#0A1628] via-[#0f2040] to-[#1a3560] pt-28 pb-20 px-4"
       >
@@ -446,7 +453,7 @@ export default function ConsultationPage() {
             initial={{ opacity: 0, y: 20 }}
             animate={heroInView ? { opacity: 1, y: 0 } : {}}
             transition={{ duration: 0.6, delay: 0.35 }}
-            className="mt-10 grid grid-cols-3 gap-3 max-w-xl mx-auto"
+            className="mt-10 grid grid-cols-2 gap-3 max-w-sm mx-auto"
           >
             {HIGHLIGHTS.map(({ icon: Icon, label, color }, i) => (
               <motion.div
@@ -482,7 +489,7 @@ export default function ConsultationPage() {
             <div className="bg-gradient-to-r from-orange-500 to-amber-500 px-7 py-5">
               <p className="text-[11px] font-bold uppercase tracking-widest text-orange-100">Consultation Service</p>
               <h2 className="text-xl font-black text-white mt-0.5">Book Your Consultation</h2>
-              <p className="text-sm text-orange-100/80 mt-1"><span className="font-black text-white">{formatInr(price)}</span> · incl. 18% GST</p>
+              <p className="text-sm text-orange-100/80 mt-1"><span className="font-black text-white">{formatInr(PRICES.consultation)}</span> · + 18% GST</p>
             </div>
 
             {/* Form or success */}
@@ -520,7 +527,7 @@ export default function ConsultationPage() {
                         Download Receipt (PDF)
                       </button>
                       <button
-                        onClick={() => { setForm(EMPTY); setSubmitted(false) }}
+                        onClick={() => { setForm(EMPTY); setShowBreakdown(false); setSubmitted(false) }}
                         className="px-6 py-2.5 rounded-full bg-orange-500 text-white text-sm font-bold hover:bg-orange-600 transition-colors"
                       >
                         Book Another
@@ -591,33 +598,82 @@ export default function ConsultationPage() {
 
                     {payError && <p role="alert" className="text-sm font-semibold text-red-600">{payError}</p>}
 
-                    {/* Submit */}
-                    <motion.button
-                      type="submit"
-                      disabled={loading}
-                      whileHover={{ scale: 1.02, y: -1 }}
-                      whileTap={{ scale: 0.97 }}
-                      className="flex items-center gap-2.5 px-7 py-3 rounded-xl text-white font-bold text-[14px] transition-all duration-200
-                        bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600
-                        shadow-md shadow-orange-500/30 hover:shadow-orange-500/45 disabled:opacity-70 disabled:cursor-not-allowed"
-                    >
-                      {loading ? (
-                        <span className="flex items-center gap-2">
-                          <motion.span
-                            className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full"
-                            animate={{ rotate: 360 }}
-                            transition={{ duration: 0.8, repeat: Infinity, ease: 'linear' }}
-                          />
-                          Opening payment…
-                        </span>
-                      ) : (
-                        <>
-                          <Send size={14} />
-                          PAY {formatInr(payPrice)}/-
-                          <ArrowRight size={14} />
-                        </>
-                      )}
-                    </motion.button>
+                    {/* Price breakdown (shown after clicking the base amount button) */}
+                    {showBreakdown && (
+                      <div className="rounded-2xl border border-orange-200 bg-orange-50/60 p-4 space-y-2 text-sm">
+                        <div className="flex items-center justify-between text-slate-600">
+                          <span>Base Amount</span>
+                          <span className="font-semibold text-slate-900">{formatInr(breakdown.base)}</span>
+                        </div>
+                        <div className="flex items-center justify-between text-slate-600">
+                          <span>GST (18%)</span>
+                          <span className="font-semibold text-slate-900">{formatInr(breakdown.gst)}</span>
+                        </div>
+                        <div className="flex items-center justify-between border-t border-orange-200 pt-2 text-slate-900">
+                          <span className="font-bold">Total Payable</span>
+                          <span className="text-base font-black text-orange-600">{formatInr(payPrice)}</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Step 1: base amount button → Step 2: breakdown + Pay button */}
+                    {!showBreakdown ? (
+                      <motion.button
+                        key="step-preview"
+                        type="button"
+                        onClick={e => {
+                          e.preventDefault()
+                          e.stopPropagation()
+                          if (!form.firstName || !form.email || !form.mobile || !form.country) {
+                            toast.error('Please fill in all required fields.')
+                            return
+                          }
+                          const problem = nameError(form.firstName, 'first name') || nameError(form.lastName, 'last name', false)
+                            || (isValidEmail(form.email) ? '' : 'Please enter a valid email address.')
+                            || phoneError(mobileCode, form.mobile)
+                            || (!waSameAsMobile && form.whatsapp.trim() ? phoneError(waCode, form.whatsapp, 'WhatsApp number') : '')
+                          if (problem) { toast.error(problem); return }
+                          setShowBreakdown(true)
+                        }}
+                        whileHover={{ scale: 1.02, y: -1 }}
+                        whileTap={{ scale: 0.97 }}
+                        className="flex items-center gap-2.5 px-7 py-3 rounded-xl text-white font-bold text-[14px] transition-all duration-200
+                          bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600
+                          shadow-md shadow-orange-500/30 hover:shadow-orange-500/45"
+                      >
+                        <Send size={14} />
+                        {formatInr(baseDisplay)}/-
+                        <ArrowRight size={14} />
+                      </motion.button>
+                    ) : (
+                      <motion.button
+                        key="step-pay"
+                        type="submit"
+                        disabled={loading}
+                        whileHover={{ scale: 1.02, y: -1 }}
+                        whileTap={{ scale: 0.97 }}
+                        className="flex items-center gap-2.5 px-7 py-3 rounded-xl text-white font-bold text-[14px] transition-all duration-200
+                          bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600
+                          shadow-md shadow-orange-500/30 hover:shadow-orange-500/45 disabled:opacity-70 disabled:cursor-not-allowed"
+                      >
+                        {loading ? (
+                          <span className="flex items-center gap-2">
+                            <motion.span
+                              className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full"
+                              animate={{ rotate: 360 }}
+                              transition={{ duration: 0.8, repeat: Infinity, ease: 'linear' }}
+                            />
+                            Opening payment…
+                          </span>
+                        ) : (
+                          <>
+                            <Send size={14} />
+                            PAY {formatInr(payPrice)}/-
+                            <ArrowRight size={14} />
+                          </>
+                        )}
+                      </motion.button>
+                    )}
                   </motion.form>
                 )}
               </AnimatePresence>
@@ -663,7 +719,7 @@ export default function ConsultationPage() {
               className="bg-gradient-to-br from-[#0A1628] to-[#1a3560] rounded-3xl p-6 text-white"
             >
               <p className="text-[11px] font-bold uppercase tracking-widest text-orange-400 mb-1">What's Included</p>
-              <h3 className="text-lg font-black leading-tight mb-4">Your {formatInr(price)} Consultation Covers</h3>
+              <h3 className="text-lg font-black leading-tight mb-4">Your  {formatInr (PRICES.consultation)} Consultation Covers</h3>
               <ul className="space-y-2.5">
                 {[
                   'Visa eligibility check',

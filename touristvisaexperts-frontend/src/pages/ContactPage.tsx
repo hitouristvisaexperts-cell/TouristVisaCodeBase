@@ -1,10 +1,10 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { motion } from 'motion/react'
 import { toast } from 'sonner'
 import { Mail, Send, User, MessageSquare, Tag, CheckCircle2, Headphones, ArrowRight, Phone, MessageCircle } from 'lucide-react'
 import Navbar from '../components/Navbar'
 import { Footer } from '../components/site/Footer'
-import { useNavigation } from '../context/NavigationContext'
 import { CONTACT } from '../lib/contact'
 import { SOCIAL_LINKS } from '../components/site/SocialIcons'
 import { CountryCodeSelect, DEFAULT_DIAL_CODE, withDialCode } from '../components/site/CountryCodeSelect'
@@ -13,7 +13,6 @@ import { nameError, isValidEmail, phoneError, cleanPhone, phoneMaxDigits } from 
 const SUBJECTS = ['Visa assistance', 'Visa rejected / re-application', 'Flight reservation', 'Payment or refund', 'Something else']
 
 export default function ContactPage() {
-  const { openConsultation } = useNavigation()
   const [form, setForm] = useState({ name: '', email: '', phone: '', subject: SUBJECTS[0], message: '' })
   const [dial, setDial] = useState(DEFAULT_DIAL_CODE)
   const [sending, setSending] = useState(false)
@@ -53,7 +52,7 @@ export default function ContactPage() {
     <div className="min-h-screen bg-[#F8F9FB]">
       <Navbar />
 
-      <section className="relative overflow-hidden bg-gradient-to-br from-[#0A1628] via-[#0f2040] to-[#1a3560] px-4 pb-20 pt-28">
+      {/* <section className="relative overflow-hidden bg-gradient-to-br from-[#0A1628] via-[#0f2040] to-[#1a3560] px-4 pb-20 pt-28">
         <div className="pointer-events-none absolute inset-0">
           <div className="absolute left-1/4 top-0 h-[500px] w-[500px] rounded-full bg-orange-500/10 blur-[120px]" />
           <div className="absolute bottom-0 right-1/4 h-[400px] w-[400px] rounded-full bg-blue-500/10 blur-[100px]" />
@@ -73,7 +72,7 @@ export default function ContactPage() {
             Send us a message about your visa, a rejection, a flight reservation or a payment — our team will reply by email.
           </motion.p>
         </div>
-      </section>
+      </section> */}
 
       <section className="container mx-auto max-w-5xl px-4 py-14">
         <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -147,10 +146,10 @@ export default function ContactPage() {
               <Headphones className="h-6 w-6 text-orange-400" />
               <h3 className="mt-3 text-lg font-black">Prefer to talk it through?</h3>
               <p className="mt-1.5 text-sm leading-relaxed text-white/60">Book a 15-minute, 1-on-1 consultation with a visa expert.</p>
-              <button type="button" onClick={openConsultation}
+              <Link to="/consultation"
                 className="mt-4 inline-flex items-center gap-2 rounded-xl bg-orange-500 px-5 py-3 text-sm font-bold text-white transition hover:bg-orange-600">
                 Book a consultation <ArrowRight className="h-4 w-4" />
-              </button>
+              </Link>
             </div>
             <div className="rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-sm">
               <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400">Follow us on social media</p>

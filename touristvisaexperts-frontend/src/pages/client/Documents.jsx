@@ -1,593 +1,583 @@
-import { useState, useEffect } from 'react'
-import { getDocuments, uploadDocument, confirmDocument, downloadDocument, deleteDocument, raiseEscalation } from '../../api/client'
+import { useState, useEffect, useMemo } from 'react'
+import { GraduationCap, Briefcase, Plane, ChevronDown, CheckCircle2, AlertCircle, Eye, X, Save, Send } from 'lucide-react'
+import {
+  getDocuments,
+  updateDocumentPreferences,
+  uploadDocument,
+  updateDocumentMeta,
+  submitDocuments,
+  confirmDocument,
+  downloadDocument,
+  deleteDocument,
+  raiseEscalation,
+} from '../../api/client'
 import { useClientCase } from '../../context/ClientCaseContext'
 import { PageSpinner } from '../../components/shared/Spinner'
 import EmptyState from '../../components/shared/EmptyState'
-import { DocIcon } from '../../components/shared/DocIcons'
-
-const APPLICANT_CATEGORIES = ['passport','bank_statement','employment','travel_insurance','flight_ticket','hotel_booking','cover_letter','application_form','previous_visa_stamps','property_funds','other']
-const SPONSOR_CATEGORIES = ['sponsor_documents']
-const DOC_CATEGORIES = [...APPLICANT_CATEGORIES, ...SPONSOR_CATEGORIES]
-
-const CAT_CONFIG = {
-  passport:             { label:'Passport',              hint:'Original + copy of all pages. Must be valid for at least 6 months beyond travel.', color:'#4f46e5', bg:'#eef2ff', border:'#c7d2fe' },
-  bank_statement:       { label:'Bank Statement',        hint:'Last 3–6 months. Must show consistent balance and regular transactions.', color:'#0d9488', bg:'#f0fdfa', border:'#99f6e4' },
-  employment:           { label:'Employment Proof',      hint:'Employment letter on company letterhead with designation, salary and leave approval.', color:'#d97706', bg:'#fffbeb', border:'#fde68a' },
-  travel_insurance:     { label:'Travel Insurance',      hint:'Must cover the full travel period and destination country with min. €30,000 cover.', color:'#16a34a', bg:'#f0fdf4', border:'#bbf7d0' },
-  flight_ticket:        { label:'Flight Ticket',         hint:'Confirmed or dummy itinerary showing departure and return dates.', color:'#2563eb', bg:'#eff6ff', border:'#bfdbfe' },
-  hotel_booking:        { label:'Hotel Booking',         hint:'Confirmed hotel reservation for the full duration of your stay.', color:'#9333ea', bg:'#faf5ff', border:'#e9d5ff' },
-  cover_letter:         { label:'Cover Letter',          hint:'Explains the purpose of your trip, itinerary and financial ability. We draft this for you.', color:'#db2777', bg:'#fdf2f8', border:'#fbcfe8' },
-  application_form:     { label:'Application Form',      hint:'Completed and signed visa application form for the destination embassy.', color:'#059669', bg:'#ecfdf5', border:'#a7f3d0' },
-  sponsor_documents:    { label:'Sponsor Documents',     hint:'ID, bank statements and income proof for anyone financially sponsoring your trip.', color:'#c026d3', bg:'#fdf4ff', border:'#f5d0fe' },
-  previous_visa_stamps: { label:'Previous Visa Stampings', hint:'Copies of visa stamps/pages from earlier passports showing your travel history.', color:'#0891b2', bg:'#ecfeff', border:'#a5f3fc' },
-  property_funds:       { label:'Property / Mutual Funds', hint:'Property documents, fixed deposits or mutual fund statements showing ties/assets.', color:'#ca8a04', bg:'#fefce8', border:'#fef08a' },
-  other:                { label:'Other Document',        hint:'Any supporting document not listed above (e.g. invitation letter, ITR).', color:'#64748b', bg:'#f8fafc', border:'#e2e8f0' },
-  custom:               { label:'Custom',                hint:'', color:'#7c3aed', bg:'#f5f3ff', border:'#ddd6fe' },
-}
+import DocumentUploadCard from '../../components/shared/DocumentUploadCard'
+import OtherDocumentSection from '../../components/shared/OtherDocumentSection'
+import {
+  getVisibleSections,
+  docMatchesItem,
+  computeDocumentProgress,
+  withDefaultVisaConfigs,
+} from '../../lib/documentChecklist'
 
 const ESCALATION_TYPES = [
-  { value:'no_response_from_team',   label:'Team is not responding' },
-  { value:'document_issue',          label:'Issue with my documents' },
-  { value:'delay_in_processing',     label:'Delay in processing' },
-  { value:'other',                   label:'Other' },
+  { value: 'no_response_from_team', label: 'Team is not responding' },
+  { value: 'document_issue', label: 'Issue with my documents' },
+  { value: 'delay_in_processing', label: 'Delay in processing' },
+  { value: 'other', label: 'Other' },
 ]
 
-/* ── helpers ─────────────────────────────────────────────────────────── */
-function fmtDate(d) { return new Date(d).toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' }) }
-function fmtSize(b) {
-  if (!b) return ''
-  if (b < 1024) return `${b} B`
-  if (b < 1024*1024) return `${(b/1024).toFixed(1)} KB`
-  return `${(b/(1024*1024)).toFixed(1)} MB`
+function fmtDate(d) {
+  if (!d) return ''
+  return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
-/* ── File picker (custom) ────────────────────────────────────────────── */
-function FilePicker({ color, border, bg, file, onChange }) {
-  return (
-    <label style={{ display:'block', cursor:'pointer' }}>
-      <input type="file" onChange={e => onChange(e.target.files[0])} accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp" style={{ display:'none' }} />
-      <div style={{
-        border:`2px dashed ${file ? color : '#e2e8f0'}`,
-        borderRadius:12, padding:'18px 16px', textAlign:'center',
-        background: file ? bg : '#fafbfc', transition:'all 0.2s', cursor:'pointer',
-      }}>
-        {file ? (
-          <div style={{ display:'flex', alignItems:'center', justifyContent:'center', gap:10 }}>
-            <span style={{ width:36, height:36, borderRadius:10, background:bg, border:`1.5px solid ${border}`, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-            </span>
-            <div style={{ textAlign:'left' }}>
-              <p style={{ fontSize:13, fontWeight:700, color, margin:0 }}>{file.name}</p>
-              <p style={{ fontSize:11, color:'#94a3b8', margin:'2px 0 0' }}>{fmtSize(file.size)} · tap to change</p>
-            </div>
-          </div>
-        ) : (
-          <>
-            <div style={{ width:40, height:40, borderRadius:10, margin:'0 auto 8px', background:'#f1f5f9', display:'flex', alignItems:'center', justifyContent:'center' }}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth="2" strokeLinecap="round">
-                <polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/>
-                <path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/>
-              </svg>
-            </div>
-            <p style={{ fontSize:13, fontWeight:600, color:'#475569', margin:'0 0 2px' }}>Click to choose file</p>
-            <p style={{ fontSize:11.5, color:'#94a3b8', margin:0 }}>PDF, Word, JPEG, PNG — max 5 MB</p>
-          </>
-        )}
-      </div>
-    </label>
-  )
-}
-
-/* ── Uploaded doc card ───────────────────────────────────────────────── */
-function UploadedCard({ doc, cfg, onDownload, onDelete, downloading, deleting }) {
-  return (
-    <div style={{
-      display:'flex', alignItems:'center', gap:12,
-      background:'#fff', border:`1.5px solid ${cfg.border}`,
-      borderRadius:12, padding:'12px 14px',
-    }}>
-      {/* Icon */}
-      <div style={{ width:40, height:40, borderRadius:10, flexShrink:0, background:cfg.bg, border:`1px solid ${cfg.border}`, display:'flex', alignItems:'center', justifyContent:'center' }}>
-        <DocIcon category={doc.category} size={20} color={cfg.color} />
-      </div>
-
-      {/* Info */}
-      <div style={{ flex:1, overflow:'hidden' }}>
-        <p style={{ fontSize:13, fontWeight:700, color:'#0f172a', margin:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{doc.originalName}</p>
-        <div style={{ display:'flex', alignItems:'center', gap:8, marginTop:3, flexWrap:'wrap' }}>
-          <span style={{ fontSize:11, color:'#94a3b8' }}>{fmtDate(doc.createdAt)}</span>
-          {doc.fileSize && <span style={{ fontSize:11, color:'#cbd5e1' }}>· {fmtSize(doc.fileSize)}</span>}
-        </div>
-      </div>
-
-      {/* Actions */}
-      <div style={{ display:'flex', gap:6, flexShrink:0 }}>
-        <button
-          onClick={onDownload}
-          disabled={downloading}
-          title="Download"
-          style={{ width:34, height:34, borderRadius:9, border:`1px solid ${cfg.border}`, background:cfg.bg, color:cfg.color, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', fontSize:14, fontWeight:700, transition:'all 0.15s' }}
-        >
-          {downloading ? '…' : (
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          )}
-        </button>
-        <button
-          onClick={onDelete}
-          disabled={deleting}
-          title="Delete"
-          style={{ width:34, height:34, borderRadius:9, border:'1px solid #fecdd3', background:'#fff1f2', color:'#f43f5e', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', fontSize:14, fontWeight:700, transition:'all 0.15s' }}
-        >
-          {deleting ? '…' : (
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
-          )}
-        </button>
-      </div>
-    </div>
-  )
-}
-
-/* ── One document-type row (expand to view/upload) ──────────────────── */
-function CategoryRow({ c, cfg, isOpen, uploaded, file, uploading, downloading, deleting, onToggle, onUpload, onFileChange, onDownload, onDelete }) {
-  const hasUploads = uploaded.length > 0
-  return (
-    <div style={{
-      borderRadius:14, overflow:'hidden', transition:'box-shadow 0.2s',
-      border: isOpen ? `2px solid ${cfg.color}` : `1.5px solid ${hasUploads ? cfg.border : '#f1f5f9'}`,
-      boxShadow: isOpen ? `0 4px 20px ${cfg.color}18` : 'none',
-      background: isOpen ? cfg.bg : hasUploads ? `${cfg.bg}88` : '#fafbfc',
-    }}>
-      {/* Row header */}
-      <button
-        type="button"
-        onClick={onToggle}
-        style={{ width:'100%', display:'flex', alignItems:'center', gap:14, padding:'14px 16px', cursor:'pointer', background:'transparent', border:'none', textAlign:'left' }}
-      >
-        {/* Icon */}
-        <div style={{ width:44, height:44, borderRadius:12, flexShrink:0, background: isOpen ? '#fff' : cfg.bg, border:`1.5px solid ${isOpen ? cfg.border : '#e8edf3'}`, display:'flex', alignItems:'center', justifyContent:'center' }}>
-          <DocIcon category={c} size={20} color={isOpen || hasUploads ? cfg.color : '#94a3b8'} />
-        </div>
-
-        {/* Label + hint */}
-        <div style={{ flex:1, textAlign:'left' }}>
-          <p style={{ margin:0, fontSize:13.5, fontWeight:700, color: isOpen ? cfg.color : hasUploads ? '#0f172a' : '#334155' }}>
-            {cfg.label}
-          </p>
-          {!isOpen && (
-            <p style={{ margin:'2px 0 0', fontSize:11.5, color:'#94a3b8', lineHeight:1.4 }}>
-              {cfg.hint}
-            </p>
-          )}
-        </div>
-
-        {/* Status badge */}
-        {hasUploads && (
-          <span style={{ flexShrink:0, padding:'3px 10px', borderRadius:99, fontSize:11, fontWeight:700, background: cfg.bg, color: cfg.color, border:`1px solid ${cfg.border}` }}>
-            {uploaded.length} file{uploaded.length > 1 ? 's' : ''}
-          </span>
-        )}
-
-        {/* Chevron */}
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={isOpen ? cfg.color : '#94a3b8'} strokeWidth="2.5" strokeLinecap="round" style={{ flexShrink:0, transition:'transform 0.2s', transform: isOpen ? 'rotate(180deg)' : 'none' }}>
-          <polyline points="6 9 12 15 18 9" />
-        </svg>
-      </button>
-
-      {/* Expanded body */}
-      {isOpen && (
-        <div style={{ borderTop:`1px solid ${cfg.border}`, padding:'16px' }}>
-
-          {/* Hint */}
-          <p style={{ fontSize:12, color: cfg.color, fontWeight:600, margin:'0 0 14px', padding:'8px 12px', background:'#fff', borderRadius:9, border:`1px solid ${cfg.border}` }}>
-            ℹ️ {cfg.hint}
-          </p>
-
-          {/* Already uploaded docs */}
-          {uploaded.length > 0 && (
-            <div style={{ display:'flex', flexDirection:'column', gap:8, marginBottom:16 }}>
-              <p style={{ fontSize:11, fontWeight:700, color:'#64748b', textTransform:'uppercase', letterSpacing:'0.05em', margin:0 }}>Uploaded</p>
-              {uploaded.map(doc => (
-                <UploadedCard
-                  key={doc._id}
-                  doc={doc}
-                  cfg={cfg}
-                  onDownload={() => onDownload(doc)}
-                  onDelete={() => onDelete(doc._id)}
-                  downloading={downloading === doc._id}
-                  deleting={deleting === doc._id}
-                />
-              ))}
-            </div>
-          )}
-
-          {/* Upload new */}
-          <div>
-            <p style={{ fontSize:11, fontWeight:700, color:'#64748b', textTransform:'uppercase', letterSpacing:'0.05em', margin:'0 0 10px' }}>
-              {uploaded.length > 0 ? 'Upload Another' : 'Upload File'}
-            </p>
-            <form onSubmit={e => onUpload(e, c)}>
-              <FilePicker color={cfg.color} border={cfg.border} bg={cfg.bg} file={file} onChange={onFileChange} />
-              <button
-                type="submit"
-                disabled={uploading || !file}
-                style={{
-                  marginTop:10, width:'100%',
-                  display:'flex', alignItems:'center', justifyContent:'center', gap:8,
-                  padding:'12px 20px', borderRadius:12, fontSize:13.5, fontWeight:700,
-                  cursor: file && !uploading ? 'pointer' : 'not-allowed',
-                  background: file && !uploading ? cfg.color : '#e2e8f0',
-                  color: file && !uploading ? '#fff' : '#94a3b8',
-                  border:'none', transition:'all 0.2s',
-                }}
-              >
-                {uploading ? (
-                  <><span style={{ width:14, height:14, border:'2px solid rgba(255,255,255,0.4)', borderTopColor:'#fff', borderRadius:'50%', display:'inline-block', animation:'spin 0.7s linear infinite' }} /> Uploading...</>
-                ) : (
-                  <><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></svg> Upload {cfg.label}</>
-                )}
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-    </div>
-  )
-}
-
-/* ── Main ────────────────────────────────────────────────────────────── */
 export default function ClientDocuments() {
-  const { activeCaseId, loading: caseLoading } = useClientCase() || {}
+  const { activeCaseId, loading: caseLoading } = useClientCase()
   const [docs, setDocs] = useState([])
   const [familyMembers, setFamilyMembers] = useState([])
-  const [activeMember, setActiveMember] = useState('') // '' = primary applicant
+  const [documentConfig, setDocumentConfig] = useState(null)
+  const [clientProfile, setClientProfile] = useState({
+    documentVisaType: '',
+    documentProfile: {},
+    documentsSubmissionStatus: 'draft',
+    documentsSubmittedAt: null,
+    additionalRequestedDocs: [],
+  })
+
   const [loading, setLoading] = useState(true)
-  const [expanded, setExpanded] = useState(null)     // which category row is open
-  const [file, setFile] = useState(null)
-  const [uploading, setUploading] = useState(false)
-  const [deleting, setDeleting] = useState(null)     // docId being deleted
-  const [downloading, setDownloading] = useState(null)
-  const [error, setError] = useState('')
-  const [success, setSuccess] = useState('')
-  const [confirming, setConfirming] = useState(null)
+  const [savingPrefs, setSavingPrefs] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [activeMember, setActiveMember] = useState('')
+  const [openSections, setOpenSections] = useState({ passport_identity: true, financial: true, employment_education: true })
+
+  const [uploadingKey, setUploadingKey] = useState(null)
+  const [uploadProgress, setUploadProgress] = useState(0)
+  const [downloadingId, setDownloadingId] = useState(null)
+  const [deletingId, setDeletingId] = useState(null)
+  const [confirmingId, setConfirmingId] = useState(null)
+  const [preview, setPreview] = useState(null) // { doc, url, isImage }
+
+  const [toastMsg, setToastMsg] = useState({ type: '', text: '' })
   const [showPrivacyDetails, setShowPrivacyDetails] = useState(false)
   const [showEscalate, setShowEscalate] = useState(false)
-  const [escalateType, setEscalateType] = useState('')
+  const [escalateType, setEscalateType] = useState('document_issue')
   const [escalateMsg, setEscalateMsg] = useState('')
-  const [escalateSaving, setEscalateSaving] = useState(false)
-  const [escalateSuccess, setEscalateSuccess] = useState('')
+  const [escalating, setEscalating] = useState(false)
 
-  const load = () => getDocuments(activeCaseId).then(r => {
-    setDocs(r.data.data || [])
-    setFamilyMembers(r.data.familyMembers || [])
-  }).catch(() => {}).finally(() => setLoading(false))
+  const notify = (type, text) => {
+    setToastMsg({ type, text })
+    setTimeout(() => setToastMsg((prev) => (prev.text === text ? { type: '', text: '' } : prev)), 4500)
+  }
+
+  const load = async () => {
+    try {
+      const r = await getDocuments(activeCaseId)
+      setDocs(r.data.data || [])
+      setFamilyMembers(r.data.familyMembers || [])
+      if (r.data.documentConfig) setDocumentConfig(r.data.documentConfig)
+      if (r.data.clientProfile) setClientProfile(r.data.clientProfile)
+    } catch {
+      notify('error', 'Could not load documents. Please refresh.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
   useEffect(() => {
     if (caseLoading) return
     setLoading(true)
+    setActiveMember('')
     load()
-  }, [activeCaseId, caseLoading])
+  }, [activeCaseId, caseLoading]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Filter docs by active member
-  const memberDocs = docs.filter(d => (d.familyMember || '') === activeMember)
-  const myDocs = memberDocs.filter(d => !d.generatedByTeam)
-  const teamDocs = memberDocs.filter(d => d.generatedByTeam)
+  const visaType = clientProfile.documentVisaType || ''
+  const profile = clientProfile.documentProfile || {}
 
-  // docs grouped by category (for active member)
-  const docsByCategory = {}
-  myDocs.forEach(d => {
-    const key = d.category || 'other'
-    if (!docsByCategory[key]) docsByCategory[key] = []
-    docsByCategory[key].push(d)
-  })
-
-  const toggle = (c) => {
-    setExpanded(prev => prev === c ? null : c)
-    setFile(null); setError(''); setSuccess('')
+  const handleSavePrefs = async (patch) => {
+    setSavingPrefs(true)
+    try {
+      const r = await updateDocumentPreferences(patch, activeCaseId)
+      if (r.data?.clientProfile) setClientProfile(r.data.clientProfile)
+    } catch (err) {
+      notify('error', err.response?.data?.message || 'Failed to save selection')
+    } finally {
+      setSavingPrefs(false)
+    }
   }
 
-  const handleUpload = async (e, cat) => {
-    e.preventDefault()
-    if (!file) return
-    setError(''); setSuccess(''); setUploading(true)
+  const handleSelectVisaType = (vt) => {
+    if (vt === visaType) return
+    const nextProfile = { ...profile }
+    if (vt === 'student') nextProfile.applicantStatus = 'student'
+    else if (vt === 'business' && (nextProfile.applicantStatus === 'student' || !nextProfile.applicantStatus)) nextProfile.applicantStatus = 'employee'
+    else if (vt === 'tourist' && !nextProfile.applicantStatus) nextProfile.applicantStatus = 'employee'
+    setClientProfile((prev) => ({ ...prev, documentVisaType: vt, documentProfile: nextProfile }))
+    setOpenSections((prev) => ({ ...prev, passport_identity: true, financial: true, employment_education: true }))
+    handleSavePrefs({ documentVisaType: vt, documentProfile: nextProfile })
+  }
+
+  const handleProfileField = (field, val) => {
+    const nextProfile = { ...profile, [field]: val }
+    setClientProfile((prev) => ({ ...prev, documentProfile: nextProfile }))
+    if (field === 'isSponsored' && val === true) {
+      setOpenSections((prev) => ({ ...prev, sponsorship: true }))
+    }
+    if (field === 'hasPriorRefusal' && val === true) {
+      setOpenSections((prev) => ({ ...prev, visa_refusal: true }))
+    }
+    handleSavePrefs({ documentProfile: nextProfile })
+  }
+
+  const memberDocs = useMemo(
+    () => docs.filter((d) => (d.familyMember || '') === activeMember && !d.isPurged),
+    [docs, activeMember]
+  )
+  const myDocs = useMemo(() => memberDocs.filter((d) => !d.generatedByTeam), [memberDocs])
+  const teamDocs = useMemo(() => memberDocs.filter((d) => d.generatedByTeam), [memberDocs])
+
+  const resolvedConfig = useMemo(() => withDefaultVisaConfigs(documentConfig), [documentConfig])
+
+  const visibleSections = useMemo(
+    () => getVisibleSections(resolvedConfig, visaType, profile),
+    [resolvedConfig, visaType, profile]
+  )
+
+  const progress = useMemo(
+    () => computeDocumentProgress(resolvedConfig, visaType, profile, docs, activeMember),
+    [resolvedConfig, visaType, profile, docs, activeMember]
+  )
+
+  // Configured sections (including sponsorship / refusal headers so their Yes/No questions show)
+  const allOrderedSections = useMemo(() => {
+    if (!visaType || !resolvedConfig?.[visaType]?.sections) return []
+    return [...resolvedConfig[visaType].sections]
+      .filter((s) => s.enabled !== false)
+      .sort((a, b) => (a.order || 0) - (b.order || 0))
+  }, [resolvedConfig, visaType])
+
+  // Track which doc IDs are matched inside visible standard items or section Other Documents
+  const matchedIds = useMemo(() => {
+    const ids = new Set()
+    for (const sec of visibleSections) {
+      for (const item of sec.documents) {
+        myDocs.filter((d) => docMatchesItem(d, item.id)).forEach((d) => ids.add(d._id))
+      }
+      myDocs.filter((d) => d.isOtherDocument && d.sectionId === sec.id).forEach((d) => ids.add(d._id))
+    }
+    return ids
+  }, [visibleSections, myDocs])
+
+  const unmatchedLegacyDocs = useMemo(
+    () => myDocs.filter((d) => !matchedIds.has(d._id)),
+    [myDocs, matchedIds]
+  )
+
+  const handleUploadItem = async (file, item, sectionId, replaceDocId = null) => {
+    setUploadingKey(item.id)
+    setUploadProgress(15)
     try {
-      await uploadDocument(file, cat, '', activeMember, activeCaseId)
-      const label = activeMember ? `${activeMember}'s ${CAT_CONFIG[cat]?.label || cat}` : (CAT_CONFIG[cat]?.label || cat)
-      setSuccess(`${label} uploaded!`)
-      setFile(null); setExpanded(null); load()
-    } catch (err) { setError(err.response?.data?.message || 'Upload failed') }
-    finally { setUploading(false) }
+      await uploadDocument(file, item.id, '', activeMember, activeCaseId, {
+        sectionId,
+        documentType: item.id,
+        visaType,
+        applicantStatus: profile.applicantStatus || '',
+        isOtherDocument: false,
+        replaceDocId,
+        onUploadProgress: (evt) => {
+          if (evt.total) setUploadProgress(Math.min(95, Math.round((evt.loaded / evt.total) * 100)))
+        },
+      })
+      notify('success', `${item.name} ${replaceDocId ? 'replaced' : 'uploaded'} successfully.`)
+      await load()
+    } catch (err) {
+      notify('error', err.response?.data?.message || 'Upload failed')
+    } finally {
+      setUploadingKey(null)
+      setUploadProgress(0)
+    }
+  }
+
+  const handleUploadOther = async (file, customName, sectionId, draftKey, replaceDocId = null) => {
+    setUploadingKey(draftKey)
+    setUploadProgress(15)
+    try {
+      await uploadDocument(file, 'custom', '', activeMember, activeCaseId, {
+        sectionId,
+        documentType: 'custom',
+        visaType,
+        applicantStatus: profile.applicantStatus || '',
+        isOtherDocument: true,
+        customType: customName,
+        replaceDocId,
+        onUploadProgress: (evt) => {
+          if (evt.total) setUploadProgress(Math.min(95, Math.round((evt.loaded / evt.total) * 100)))
+        },
+      })
+      notify('success', `"${customName}" ${replaceDocId ? 'replaced' : 'uploaded'} successfully.`)
+      await load()
+      return true
+    } catch (err) {
+      notify('error', err.response?.data?.message || 'Upload failed')
+      return false
+    } finally {
+      setUploadingKey(null)
+      setUploadProgress(0)
+    }
+  }
+
+  const handleRenameOther = async (docId, newName) => {
+    try {
+      await updateDocumentMeta(docId, newName, activeCaseId)
+      notify('success', 'Document name updated.')
+      await load()
+    } catch (err) {
+      notify('error', err.response?.data?.message || 'Could not update document name')
+    }
+  }
+
+  const handlePreview = async (doc) => {
+    try {
+      const r = await downloadDocument(doc._id, activeCaseId)
+      const blob = new Blob([r.data], { type: doc.mimeType || 'application/octet-stream' })
+      const url = URL.createObjectURL(blob)
+      setPreview({
+        doc,
+        url,
+        isImage: (doc.mimeType || '').startsWith('image/'),
+      })
+    } catch {
+      notify('error', 'Could not open preview.')
+    }
+  }
+
+  const closePreview = () => {
+    if (preview?.url) URL.revokeObjectURL(preview.url)
+    setPreview(null)
+  }
+
+  const handleDownload = async (doc) => {
+    setDownloadingId(doc._id)
+    try {
+      const r = await downloadDocument(doc._id, activeCaseId)
+      const url = URL.createObjectURL(new Blob([r.data]))
+      const a = document.createElement('a')
+      a.href = url
+      a.download = doc.originalName
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch {
+      notify('error', 'Download failed.')
+    } finally {
+      setDownloadingId(null)
+    }
   }
 
   const handleDelete = async (docId) => {
     if (!window.confirm('Delete this document?')) return
-    setDeleting(docId)
-    try { await deleteDocument(docId, activeCaseId); load() }
-    catch { alert('Delete failed') }
-    finally { setDeleting(null) }
-  }
-
-  const handleDownload = async (doc) => {
-    setDownloading(doc._id)
+    setDeletingId(docId)
     try {
-      const r = await downloadDocument(doc._id, activeCaseId)
-      const url = URL.createObjectURL(new Blob([r.data]))
-      const a = document.createElement('a'); a.href = url; a.download = doc.originalName; a.click()
-    } catch { alert('Download failed') }
-    finally { setDownloading(null) }
+      await deleteDocument(docId, activeCaseId)
+      notify('success', 'Document deleted.')
+      await load()
+    } catch (err) {
+      notify('error', err.response?.data?.message || 'Delete failed.')
+    } finally {
+      setDeletingId(null)
+    }
   }
 
-  const handleConfirm = async (docId, action) => {
-    setConfirming(docId)
-    try { await confirmDocument(docId, action, activeCaseId); load() }
-    catch (err) { alert(err.response?.data?.message || 'Action failed') }
-    finally { setConfirming(null) }
+  const handleConfirmTeamDoc = async (docId, action) => {
+    setConfirmingId(docId)
+    try {
+      await confirmDocument(docId, action, activeCaseId)
+      await load()
+    } catch {
+      notify('error', 'Could not update review status.')
+    } finally {
+      setConfirmingId(null)
+    }
+  }
+
+  const handleSubmitFinal = async () => {
+    if (!visaType) {
+      notify('error', 'Please select Tourist Visa, Student Visa, or Business Visa first.')
+      return
+    }
+    if (progress.missingMandatory.length > 0) {
+      notify(
+        'error',
+        `Please upload all mandatory documents before submitting (${progress.missingMandatory.length} missing: ${progress.missingMandatory[0].documentName}).`
+      )
+      setOpenSections((prev) => ({ ...prev, [progress.missingMandatory[0].sectionId]: true }))
+      return
+    }
+    setSubmitting(true)
+    try {
+      await submitDocuments(activeMember, activeCaseId)
+      notify('success', 'Your documents have been submitted for review.')
+      await load()
+    } catch (err) {
+      notify('error', err.response?.data?.message || 'Submission failed.')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   const handleEscalate = async (e) => {
     e.preventDefault()
-    if (!escalateType || !escalateMsg.trim()) return
-    setEscalateSaving(true); setEscalateSuccess('')
+    if (!escalateMsg.trim()) return
+    setEscalating(true)
     try {
       await raiseEscalation({ type: escalateType, message: escalateMsg }, activeCaseId)
-      setEscalateSuccess('Your issue has been reported. Our admin will look into it shortly.')
-      setEscalateType(''); setEscalateMsg('')
-      setTimeout(() => setShowEscalate(false), 3000)
-    } catch (err) { alert(err.response?.data?.message || 'Failed') }
-    finally { setEscalateSaving(false) }
+      setEscalateMsg('')
+      setShowEscalate(false)
+      notify('success', 'Issue reported. Our admin team has been notified.')
+    } catch (err) {
+      notify('error', err.response?.data?.message || 'Could not raise issue')
+    } finally {
+      setEscalating(false)
+    }
   }
 
   if (loading) return <PageSpinner />
 
+  const memberCount = (name) => docs.filter((d) => (d.familyMember || '') === name && !d.isPurged).length
+
   return (
-    <div style={{ display:'flex', flexDirection:'column', gap:24 }}>
+    <div className="w-full space-y-5 pb-12">
+      {/* Toast alert */}
+      {toastMsg.text && (
+        <div
+          className={`flex items-center gap-2.5 rounded-xl border px-4 py-3 text-sm font-semibold shadow-sm ${
+            toastMsg.type === 'error'
+              ? 'border-red-200 bg-red-50 text-red-700'
+              : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+          }`}
+        >
+          {toastMsg.type === 'error' ? <AlertCircle className="h-4 w-4 shrink-0" /> : <CheckCircle2 className="h-4 w-4 shrink-0" />}
+          <span className="flex-1">{toastMsg.text}</span>
+          <button type="button" onClick={() => setToastMsg({ type: '', text: '' })}>
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       {/* Header */}
-      <div style={{ display:'flex', alignItems:'flex-start', justifyContent:'space-between', flexWrap:'wrap', gap:12 }}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="page-title">Documents</h1>
-          <p className="page-subtitle">Upload and manage your visa documents securely</p>
+          <h2 className="text-xl font-extrabold text-slate-900">Upload Documents</h2>
+          <p className="text-xs text-slate-500">Upload and manage your visa documents securely</p>
         </div>
         <button
-          onClick={() => setShowEscalate(!showEscalate)}
-          style={{ display:'flex', alignItems:'center', gap:6, padding:'8px 16px', borderRadius:10, fontSize:13, fontWeight:600, cursor:'pointer', background: showEscalate ? '#fee2e2' : '#fff1f2', color:'#f43f5e', border:'1px solid #fecdd3' }}
+          type="button"
+          onClick={() => setShowEscalate((v) => !v)}
+          className={`rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+            showEscalate
+              ? 'border-slate-300 bg-slate-100 text-slate-700'
+              : 'border-red-200 bg-red-50 text-red-600 hover:bg-red-100'
+          }`}
         >
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16" strokeWidth="2.5"/></svg>
-          Raise Issue
+          {showEscalate ? 'Cancel' : 'ⓘ Raise Issue'}
         </button>
       </div>
 
-      {/* ── Contextual Data Safety & DPDP Privacy Guarantee Banner ── */}
-      <div style={{
-        background: 'linear-gradient(135deg, #f0fdf4 0%, #f8fafc 100%)',
-        border: '1.5px solid #bbf7d0',
-        borderRadius: 16,
-        padding: '18px 20px',
-        boxShadow: '0 2px 8px rgba(16, 185, 129, 0.05)',
-      }}>
-        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 14, flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
-            <div style={{
-              width: 40, height: 40, borderRadius: 12,
-              background: '#dcfce7', border: '1.5px solid #86efac',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              flexShrink: 0, color: '#16a34a'
-            }}>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-                <path d="m9 12 2 2 4-4"/>
-              </svg>
+      {/* DPDP & Encryption Banner */}
+      <div className="rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50/80 to-white p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 font-bold">
+              🛡️
             </div>
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 14.5, fontWeight: 800, color: '#0f172a' }}>
-                  Bank-Grade Encryption & Data Privacy Guarantee
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-sm font-extrabold text-slate-900">Bank-Grade Encryption &amp; Data Privacy</h3>
+                <span className="rounded-full border border-emerald-200 bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                  AES-256 Encrypted
                 </span>
-                <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 99, background: '#dcfce7', color: '#15803d', border: '1px solid #86efac' }}>
-                  AES-256 Cloud Encrypted
-                </span>
-                <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 99, background: '#e0e7ff', color: '#4338ca', border: '1px solid #c7d2fe' }}>
+                <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
                   DPDP Act 2023 Compliant
                 </span>
               </div>
-              <p style={{ margin: '4px 0 0', fontSize: 12.5, color: '#475569', lineHeight: 1.5 }}>
-                Your confidential documents are stored with end-to-end cloud encryption, accessed strictly by your assigned case officer, and automatically purged 30 days after visa processing.
+              <p className="mt-1 text-xs text-slate-600">
+                Documents are encrypted in transit &amp; at rest, accessed strictly by your assigned team, and purged 30 days after case conclusion.
               </p>
             </div>
           </div>
           <button
             type="button"
-            onClick={() => setShowPrivacyDetails(!showPrivacyDetails)}
-            style={{
-              padding: '6px 12px', borderRadius: 8, fontSize: 12, fontWeight: 600,
-              background: '#fff', border: '1px solid #cbd5e1', color: '#334155',
-              cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0
-            }}
+            onClick={() => setShowPrivacyDetails((v) => !v)}
+            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
           >
-            {showPrivacyDetails ? 'Hide Details' : 'View Privacy Guarantee'}
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" style={{ transform: showPrivacyDetails ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}>
-              <polyline points="6 9 12 15 18 9"/>
-            </svg>
+            {showPrivacyDetails ? 'Hide Details' : 'Privacy Details'}
           </button>
         </div>
 
-        {/* UIDAI Aadhaar Advisory Notice */}
-        <div style={{
-          marginTop: 12, padding: '10px 14px', borderRadius: 10,
-          background: '#fffbeb', border: '1px solid #fde68a',
-          display: 'flex', alignItems: 'center', gap: 10
-        }}>
-          <span style={{ fontSize: 16 }}>⚠️</span>
-          <span style={{ fontSize: 12, color: '#92400e', fontWeight: 600 }}>
-            <strong>UIDAI Advisory:</strong> Please do <u>NOT</u> upload Aadhaar cards. For identity verification, embassies accept only valid <strong>Passport</strong> or <strong>Voter ID / Driver's License</strong>.
-          </span>
+        <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs text-amber-900">
+          <strong>UIDAI Advisory:</strong> Please do <u>NOT</u> upload Aadhaar cards. Upload only valid <strong>Passport</strong>, Voter ID, or Driver&apos;s License.
         </div>
 
-        {/* Expandable Privacy & Compliance Commitments */}
         {showPrivacyDetails && (
-          <div style={{
-            marginTop: 14, paddingTop: 14, borderTop: '1px solid #bbf7d0',
-            display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14
-          }}>
-            <div style={{ background: '#fff', padding: '12px 14px', borderRadius: 10, border: '1px solid #e2e8f0' }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: '#16a34a', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                <span>🔒</span> Purpose Limitation
-              </div>
-              <p style={{ margin: 0, fontSize: 11.5, color: '#64748b', lineHeight: 1.5 }}>
-                Documents are used exclusively to draft visa applications, prepare SOPs, and book official appointments. Never sold or shared with third parties.
-              </p>
+          <div className="mt-3 grid grid-cols-1 gap-2.5 border-t border-emerald-100 pt-3 text-xs text-slate-600 sm:grid-cols-3">
+            <div className="rounded-xl border border-slate-200 bg-white p-3">
+              <p className="font-bold text-slate-900">Purpose Limitation</p>
+              <p className="mt-1">Collected strictly for visa application preparation and embassy submission.</p>
             </div>
-            <div style={{ background: '#fff', padding: '12px 14px', borderRadius: 10, border: '1px solid #e2e8f0' }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: '#2563eb', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                <span>🛡️</span> Zero Public Access (Presigned URLs)
-              </div>
-              <p style={{ margin: 0, fontSize: 11.5, color: '#64748b', lineHeight: 1.5 }}>
-                Files cannot be accessed publicly. Downloads require time-limited (15-min) cryptographically signed links issued only to your authenticated account.
-              </p>
+            <div className="rounded-xl border border-slate-200 bg-white p-3">
+              <p className="font-bold text-slate-900">Zero Public Access</p>
+              <p className="mt-1">Private bucket storage with authenticated access controls.</p>
             </div>
-            <div style={{ background: '#fff', padding: '12px 14px', borderRadius: 10, border: '1px solid #e2e8f0' }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: '#7c3aed', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                <span>🗑️</span> Automated 30-Day Purge
-              </div>
-              <p style={{ margin: 0, fontSize: 11.5, color: '#64748b', lineHeight: 1.5 }}>
-                In accordance with data minimization mandates, all personal financial and passport documents are permanently erased 30 days following visa completion.
-              </p>
+            <div className="rounded-xl border border-slate-200 bg-white p-3">
+              <p className="font-bold text-slate-900">Automated 30-Day Purge</p>
+              <p className="mt-1">Automatically deleted 30 days after visa decision or closure.</p>
             </div>
           </div>
         )}
       </div>
 
-      {/* Escalation form */}
+      {/* Escalation Drawer */}
       {showEscalate && (
-        <div style={{ background:'#fff', borderRadius:16, border:'1px solid #fecdd3', padding:20, boxShadow:'0 2px 12px rgba(244,63,94,0.08)' }}>
-          <h3 style={{ fontSize:14, fontWeight:700, color:'#f43f5e', marginBottom:6 }}>Raise an Issue</h3>
-          <p style={{ fontSize:13, color:'#64748b', marginBottom:16 }}>Not hearing back from the team? Let our admin know and we'll look into it immediately.</p>
-          {escalateSuccess ? (
-            <div style={{ background:'#f0fdf4', border:'1px solid #bbf7d0', borderRadius:10, padding:'12px 16px', color:'#16a34a', fontSize:13 }}>✓ {escalateSuccess}</div>
-          ) : (
-            <form onSubmit={handleEscalate} style={{ display:'flex', flexDirection:'column', gap:12 }}>
-              <select className="input" required value={escalateType} onChange={e => setEscalateType(e.target.value)}>
-                <option value="">Select issue type...</option>
-                {ESCALATION_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
-              </select>
-              <textarea className="input" rows={3} required placeholder="Describe the issue..." value={escalateMsg} onChange={e => setEscalateMsg(e.target.value)} style={{ resize:'vertical' }} />
-              <div style={{ display:'flex', justifyContent:'flex-end', gap:10 }}>
-                <button type="button" className="btn-secondary" onClick={() => setShowEscalate(false)}>Cancel</button>
-                <button type="submit" className="btn-primary" disabled={escalateSaving} style={{ background:'#ef4444' }}>
-                  {escalateSaving ? 'Sending...' : 'Submit Issue'}
-                </button>
-              </div>
-            </form>
-          )}
-        </div>
+        <form onSubmit={handleEscalate} className="rounded-2xl border border-red-200 bg-white p-4 space-y-3">
+          <p className="text-sm font-bold text-red-700">Report a Document Issue</p>
+          <select
+            value={escalateType}
+            onChange={(e) => setEscalateType(e.target.value)}
+            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800"
+          >
+            {ESCALATION_TYPES.map((t) => (
+              <option key={t.value} value={t.value}>{t.label}</option>
+            ))}
+          </select>
+          <textarea
+            value={escalateMsg}
+            onChange={(e) => setEscalateMsg(e.target.value)}
+            rows={3}
+            required
+            placeholder="Describe what happened..."
+            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800"
+          />
+          <button
+            type="submit"
+            disabled={escalating || !escalateMsg.trim()}
+            className="rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-50"
+          >
+            {escalating ? 'Submitting…' : 'Submit Escalation'}
+          </button>
+        </form>
       )}
 
-      {/* Member Tabs (only if there are family members) */}
+      {/* Family Member Tabs */}
       {familyMembers.length > 0 && (
-        <div style={{ background:'#fff', borderRadius:14, border:'1px solid #e2e8f0', padding:'4px', display:'flex', gap:4, overflowX:'auto' }}>
-          {/* Primary applicant tab */}
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => { setActiveMember(''); setExpanded(null); setFile(null); setError(''); setSuccess('') }}
-            style={{
-              flex:'0 0 auto', padding:'8px 16px', borderRadius:10, fontSize:13, fontWeight:600, cursor:'pointer',
-              border:'none', transition:'all 0.15s',
-              background: activeMember === '' ? '#4f46e5' : 'transparent',
-              color: activeMember === '' ? '#fff' : '#64748b',
-            }}
+            onClick={() => setActiveMember('')}
+            className={`rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+              activeMember === ''
+                ? 'border-orange-500 bg-orange-500 text-white'
+                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+            }`}
           >
-            <span style={{ display:'flex', alignItems:'center', gap:6 }}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-              You
-              <span style={{ fontSize:11, opacity:0.8 }}>({docs.filter(d => (d.familyMember || '') === '' && !d.generatedByTeam).length})</span>
-            </span>
+            You ({memberCount('')})
           </button>
-          {/* Family member tabs */}
-          {familyMembers.map((m, i) => {
-            const memberName = m.name || `Member ${i + 1}`
-            const count = docs.filter(d => d.familyMember === memberName && !d.generatedByTeam).length
-            return (
-              <button
-                key={i}
-                type="button"
-                onClick={() => { setActiveMember(memberName); setExpanded(null); setFile(null); setError(''); setSuccess('') }}
-                style={{
-                  flex:'0 0 auto', padding:'8px 16px', borderRadius:10, fontSize:13, fontWeight:600, cursor:'pointer',
-                  border:'none', transition:'all 0.15s',
-                  background: activeMember === memberName ? '#7c3aed' : 'transparent',
-                  color: activeMember === memberName ? '#fff' : '#64748b',
-                }}
-              >
-                <span style={{ display:'flex', alignItems:'center', gap:6 }}>
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                  {memberName}
-                  {m.relation && <span style={{ fontSize:10, opacity:0.75 }}>· {m.relation}</span>}
-                  <span style={{ fontSize:11, opacity:0.8 }}>({count})</span>
-                </span>
-              </button>
-            )
-          })}
+          {familyMembers.map((m, idx) => (
+            <button
+              type="button"
+              key={idx}
+              onClick={() => setActiveMember(m.name)}
+              className={`rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                activeMember === m.name
+                  ? 'border-orange-500 bg-orange-500 text-white'
+                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              {m.name} ({memberCount(m.name)})
+            </button>
+          ))}
         </div>
       )}
 
-      {/* Global messages */}
-      {error   && <div style={{ background:'#fff1f2', border:'1px solid #fecdd3', borderRadius:10, padding:'10px 14px', color:'#f43f5e', fontSize:13 }}>{error}</div>}
-      {success && <div style={{ background:'#f0fdf4', border:'1px solid #bbf7d0', borderRadius:10, padding:'10px 14px', color:'#16a34a', fontSize:13 }}>✓ {success}</div>}
+      {/* Additional Documents Requested by Admin */}
+      {(clientProfile.additionalRequestedDocs || []).length > 0 && (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
+          <p className="text-xs font-extrabold uppercase tracking-wider text-amber-800">
+            Additional Documents Requested by Your Case Officer
+          </p>
+          <ul className="mt-2 space-y-1 text-xs text-amber-900">
+            {clientProfile.additionalRequestedDocs.map((reqDoc) => (
+              <li key={reqDoc._id || reqDoc.documentId}>
+                • <strong>{reqDoc.label}</strong>
+                {reqDoc.note ? ` — ${reqDoc.note}` : ''} (upload under Additional Supporting / Other Document)
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
-      {/* Team docs for review */}
+      {/* Team Generated Docs for Client Review */}
       {teamDocs.length > 0 && (
-        <div>
-          <div style={{ fontSize:12, fontWeight:700, color:'#2563eb', textTransform:'uppercase', letterSpacing:'0.06em', marginBottom:12, display:'flex', alignItems:'center', gap:8 }}>
-            <span style={{ width:8, height:8, borderRadius:'50%', background:'#3b82f6', display:'inline-block' }} />
-            Documents from Team
-            {teamDocs.some(d => d.clientReviewStatus === 'pending_review') && (
-              <span style={{ padding:'2px 8px', borderRadius:99, fontSize:11, fontWeight:700, background:'#fffbeb', color:'#d97706', border:'1px solid #fde68a' }}>
-                {teamDocs.filter(d => d.clientReviewStatus === 'pending_review').length} pending review
-              </span>
-            )}
+        <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+          <div className="border-b border-slate-100 bg-slate-50 px-5 py-3.5">
+            <h3 className="text-sm font-extrabold text-slate-900">Prepared by Team for Your Review</h3>
+            <p className="text-xs text-slate-500">Approve or reject prepared documents. Approved documents can be downloaded.</p>
           </div>
-          <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
-            {teamDocs.map(doc => {
-              const cfg = CAT_CONFIG[doc.category] || CAT_CONFIG.other
-              const isPending = doc.clientReviewStatus === 'pending_review'
+          <div className="divide-y divide-slate-100">
+            {teamDocs.map((doc) => {
               const isApproved = doc.clientReviewStatus === 'approved'
               const isRejected = doc.clientReviewStatus === 'rejected'
+              const isPending = !doc.clientReviewStatus || doc.clientReviewStatus === 'pending_review'
               return (
-                <div key={doc._id} style={{ background: isPending ? '#fffbeb' : '#fff', borderRadius:14, padding:'14px 18px', border: isPending ? '1px solid #fde68a' : isApproved ? '1px solid #bbf7d0' : isRejected ? '1px solid #fecdd3' : '1px solid #f1f5f9' }}>
-                  <div style={{ display:'flex', alignItems:'flex-start', gap:12 }}>
-                    <div style={{ width:42, height:42, borderRadius:12, flexShrink:0, background:cfg.bg, border:`1px solid ${cfg.border}`, display:'flex', alignItems:'center', justifyContent:'center' }}>
-                      <DocIcon category={doc.category} size={20} color={cfg.color} />
-                    </div>
-                    <div style={{ flex:1 }}>
-                      <p style={{ fontWeight:700, color:'#0f172a', fontSize:13.5, margin:0 }}>{doc.originalName}</p>
-                      <div style={{ display:'flex', alignItems:'center', gap:8, marginTop:5, flexWrap:'wrap' }}>
-                        <span style={{ padding:'2px 8px', borderRadius:99, fontSize:11, fontWeight:600, background:cfg.bg, color:cfg.color }}>{cfg.label}</span>
-                        {isPending  && <span style={{ padding:'2px 8px', borderRadius:99, fontSize:11, fontWeight:700, background:'#fffbeb', color:'#d97706', border:'1px solid #fde68a' }}>Pending Your Review</span>}
-                        {isApproved && <span style={{ padding:'2px 8px', borderRadius:99, fontSize:11, fontWeight:700, background:'#f0fdf4', color:'#16a34a', border:'1px solid #bbf7d0' }}>✓ Approved</span>}
-                        {isRejected && <span style={{ padding:'2px 8px', borderRadius:99, fontSize:11, fontWeight:700, background:'#fff1f2', color:'#f43f5e', border:'1px solid #fecdd3' }}>✗ Rejected</span>}
-                        <span style={{ fontSize:11, color:'#94a3b8' }}>{fmtDate(doc.createdAt)}</span>
-                      </div>
-                      {doc.notes && <p style={{ fontSize:12.5, color:'#64748b', marginTop:6 }}>{doc.notes}</p>}
-                    </div>
+                <div key={doc._id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-bold text-slate-900">{doc.originalName}</p>
+                    <p className="text-xs text-slate-400">
+                      {fmtDate(doc.createdAt)} ·{' '}
+                      <span className={isApproved ? 'text-emerald-600 font-bold' : isRejected ? 'text-red-600 font-bold' : 'text-amber-600 font-bold'}>
+                        {isApproved ? 'Approved' : isRejected ? 'Rejected' : 'Pending Your Review'}
+                      </span>
+                    </p>
                   </div>
-                  {(isPending || isApproved) && (
-                    <div style={{ display:'flex', gap:10, marginTop:12, paddingTop:12, borderTop:'1px solid #f1f5f9', justifyContent:'flex-end' }}>
-                      {isPending && (
-                        <>
-                          <button onClick={() => handleConfirm(doc._id, 'rejected')} disabled={confirming === doc._id}
-                            style={{ padding:'7px 16px', borderRadius:9, fontSize:13, fontWeight:600, cursor:'pointer', background:'#fff1f2', color:'#f43f5e', border:'1px solid #fecdd3' }}>
-                            {confirming === doc._id ? '...' : '✗ Reject'}
-                          </button>
-                          <button onClick={() => handleConfirm(doc._id, 'approved')} disabled={confirming === doc._id} className="btn-primary" style={{ background:'#10b981' }}>
-                            {confirming === doc._id ? 'Processing...' : '✓ Approve'}
-                          </button>
-                        </>
-                      )}
-                      {isApproved && (
-                        <button onClick={() => handleDownload(doc)} disabled={downloading === doc._id} className="btn-primary">
-                          {downloading === doc._id ? 'Downloading...' : '↓ Download'}
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handlePreview(doc)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      <Eye className="h-3.5 w-3.5" /> Preview
+                    </button>
+                    {isPending && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={confirmingId === doc._id}
+                          onClick={() => handleConfirmTeamDoc(doc._id, 'rejected')}
+                          className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-100"
+                        >
+                          Reject
                         </button>
-                      )}
-                    </div>
-                  )}
+                        <button
+                          type="button"
+                          disabled={confirmingId === doc._id}
+                          onClick={() => handleConfirmTeamDoc(doc._id, 'approved')}
+                          className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
+                        >
+                          Approve
+                        </button>
+                      </>
+                    )}
+                    {isApproved && (
+                      <button
+                        type="button"
+                        onClick={() => handleDownload(doc)}
+                        className="rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-orange-600"
+                      >
+                        Download
+                      </button>
+                    )}
+                  </div>
                 </div>
               )
             })}
@@ -595,59 +585,440 @@ export default function ClientDocuments() {
         </div>
       )}
 
-      {/* Applicant documents */}
-      <div style={{ background:'#fff', borderRadius:18, border:'1px solid #f1f5f9', padding:20, boxShadow:'0 1px 4px rgba(0,0,0,0.04)' }}>
-        <h2 style={{ fontSize:14, fontWeight:700, color:'#0f172a', marginBottom:4 }}>
-          {activeMember ? `${activeMember}'s Documents` : 'Applicant Documents'}
-        </h2>
-        <p style={{ fontSize:12.5, color:'#94a3b8', marginBottom:18 }}>Tap any document type to upload or manage your files.</p>
-
-        <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
-          {APPLICANT_CATEGORIES.map(c => (
-            <CategoryRow
-              key={c} c={c} cfg={CAT_CONFIG[c]}
-              isOpen={expanded === c}
-              uploaded={docsByCategory[c] || []}
-              file={file} uploading={uploading} downloading={downloading} deleting={deleting}
-              onToggle={() => toggle(c)}
-              onUpload={handleUpload}
-              onFileChange={f => { setFile(f); setError('') }}
-              onDownload={handleDownload}
-              onDelete={handleDelete}
-            />
-          ))}
+      {/* Step 1: Visa Type Selection */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h3 className="text-base font-extrabold text-slate-900">Select Your Visa Type</h3>
+            <p className="text-xs text-slate-500">
+              Fields marked with an asterisk (<span className="font-bold text-red-500">*</span>) are mandatory.
+            </p>
+          </div>
+          {savingPrefs && <span className="text-xs font-semibold text-orange-600">Saving…</span>}
         </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <button
+            type="button"
+            onClick={() => handleSelectVisaType('tourist')}
+            className={`flex items-center gap-3.5 rounded-xl border-2 p-4 text-left transition ${
+              visaType === 'tourist'
+                ? 'border-orange-500 bg-orange-50/70 shadow-sm'
+                : 'border-slate-200 bg-white hover:border-orange-300'
+            }`}
+          >
+            <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${visaType === 'tourist' ? 'bg-orange-500 text-white' : 'bg-slate-100 text-slate-600'}`}>
+              <Plane className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-sm font-extrabold text-slate-900">Tourist Visa</p>
+              <p className="text-xs text-slate-500">Travel, itinerary, hotel &amp; supporting documents</p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleSelectVisaType('student')}
+            className={`flex items-center gap-3.5 rounded-xl border-2 p-4 text-left transition ${
+              visaType === 'student'
+                ? 'border-orange-500 bg-orange-50/70 shadow-sm'
+                : 'border-slate-200 bg-white hover:border-orange-300'
+            }`}
+          >
+            <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${visaType === 'student' ? 'bg-orange-500 text-white' : 'bg-slate-100 text-slate-600'}`}>
+              <GraduationCap className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-sm font-extrabold text-slate-900">Student Visa</p>
+              <p className="text-xs text-slate-500">Common documents &amp; academic enrolment proof</p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleSelectVisaType('business')}
+            className={`flex items-center gap-3.5 rounded-xl border-2 p-4 text-left transition ${
+              visaType === 'business'
+                ? 'border-orange-500 bg-orange-50/70 shadow-sm'
+                : 'border-slate-200 bg-white hover:border-orange-300'
+            }`}
+          >
+            <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${visaType === 'business' ? 'bg-orange-500 text-white' : 'bg-slate-100 text-slate-600'}`}>
+              <Briefcase className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-sm font-extrabold text-slate-900">Business Visa</p>
+              <p className="text-xs text-slate-500">Common documents &amp; employment / business proof</p>
+            </div>
+          </button>
+        </div>
+
+        {/* Dynamic Completion Progress Bars */}
+        {visaType && (
+          <div className="mt-4 grid grid-cols-1 gap-4 rounded-xl border border-slate-100 bg-slate-50 p-4 sm:grid-cols-2">
+            <div>
+              <div className="flex items-center justify-between text-xs font-bold text-slate-700 mb-1.5">
+                <span>Document Upload Progress</span>
+                <span className="text-orange-600">
+                  {progress.mandatoryUploaded}/{progress.mandatoryTotal} Mandatory ({progress.uploadPercent}%)
+                </span>
+              </div>
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200">
+                <div
+                  className="h-full rounded-full bg-orange-500 transition-all duration-300"
+                  style={{ width: `${progress.uploadPercent}%` }}
+                />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between text-xs font-bold text-slate-700 mb-1.5">
+                <span>Admin Verification Progress</span>
+                <span className="text-emerald-600">
+                  {progress.mandatoryApproved}/{progress.mandatoryTotal} Approved ({progress.verificationPercent}%)
+                </span>
+              </div>
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200">
+                <div
+                  className="h-full rounded-full bg-emerald-500 transition-all duration-300"
+                  style={{ width: `${progress.verificationPercent}%` }}
+                />
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Sponsor documents — separate group, only shown when relevant to the primary applicant */}
-      {!activeMember && (
-        <div style={{ background:'#fff', borderRadius:18, border:'1px solid #f1f5f9', padding:20, boxShadow:'0 1px 4px rgba(0,0,0,0.04)' }}>
-          <h2 style={{ fontSize:14, fontWeight:700, color:'#0f172a', marginBottom:4 }}>Sponsor Documents</h2>
-          <p style={{ fontSize:12.5, color:'#94a3b8', marginBottom:18 }}>If someone is financially sponsoring your trip, upload their documents here.</p>
+      {/* Sections */}
+      {!visaType ? (
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+          Select <strong>Tourist Visa</strong>, <strong>Student Visa</strong>, or <strong>Business Visa</strong> above to load your personalised document checklist.
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {allOrderedSections.map((section, sIdx) => {
+            const isOpen = openSections[section.id] !== false
+            const visibleSec = visibleSections.find((v) => v.id === section.id)
+            const sectionDocs = visibleSec ? visibleSec.documents : []
+            const customOtherDocs = myDocs.filter((d) => d.isOtherDocument && d.sectionId === section.id)
 
-          <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
-            {SPONSOR_CATEGORIES.map(c => (
-              <CategoryRow
-                key={c} c={c} cfg={CAT_CONFIG[c]}
-                isOpen={expanded === c}
-                uploaded={docsByCategory[c] || []}
-                file={file} uploading={uploading} downloading={downloading} deleting={deleting}
-                onToggle={() => toggle(c)}
-                onUpload={handleUpload}
-                onFileChange={f => { setFile(f); setError('') }}
-                onDownload={handleDownload}
-                onDelete={handleDelete}
-              />
-            ))}
+            return (
+              <div key={section.id} className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setOpenSections((prev) => ({ ...prev, [section.id]: !isOpen }))}
+                  className="flex w-full items-center justify-between gap-3 bg-slate-50/70 px-5 py-4 text-left hover:bg-slate-50"
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-900 text-[11px] font-bold text-white">
+                        {sIdx + 1}
+                      </span>
+                      <h3 className="text-sm font-extrabold text-slate-900">{section.name}</h3>
+                    </div>
+                    {section.description && (
+                      <p className="mt-1 pl-8 text-xs text-slate-500">{section.description}</p>
+                    )}
+                  </div>
+                  <ChevronDown
+                    className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                  />
+                </button>
+
+                {isOpen && (
+                  <div className="space-y-3 p-5 border-t border-slate-100">
+                    {/* Conditional controls for Section 3: Employment & Education */}
+                    {section.id === 'employment_education' && (visaType === 'business' || visaType === 'tourist') && (
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                        <label className="block text-xs font-bold text-slate-800 mb-2">
+                          Applicant Employment Status <span className="text-red-500">*</span>
+                        </label>
+                        <div className="flex flex-wrap gap-2">
+                          {[
+                            { value: 'employee', label: 'Employee' },
+                            { value: 'self_employed', label: 'Business Owner / Self-employed' },
+                            ...(visaType === 'tourist' ? [{ value: 'student', label: 'Student' }] : []),
+                            { value: 'retired', label: 'Retired' },
+                          ].map((opt) => (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              onClick={() => handleProfileField('applicantStatus', opt.value)}
+                              className={`rounded-lg border px-3 py-1.5 text-xs font-bold transition ${
+                                profile.applicantStatus === opt.value
+                                  ? 'border-orange-500 bg-orange-500 text-white'
+                                  : 'border-slate-200 bg-white text-slate-700 hover:border-orange-300'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {section.id === 'employment_education' && visaType === 'student' && (
+                      <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+                        <input
+                          type="checkbox"
+                          checked={profile.applicantStatus === 'retired'}
+                          onChange={(e) => handleProfileField('applicantStatus', e.target.checked ? 'retired' : 'student')}
+                          className="rounded border-slate-300 text-orange-500"
+                        />
+                        Applicant is retired (show Pension Documents)
+                      </label>
+                    )}
+
+                    {/* Conditional controls for Section 4: Family Documents */}
+                    {section.id === 'family' && (
+                      <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 sm:grid-cols-2">
+                        <div>
+                          <label className="block text-xs font-bold text-slate-800 mb-1.5">Marital Status</label>
+                          <select
+                            value={profile.maritalStatus || ''}
+                            onChange={(e) => handleProfileField('maritalStatus', e.target.value)}
+                            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800"
+                          >
+                            <option value="">Select marital status</option>
+                            <option value="single">Single</option>
+                            <option value="married">Married</option>
+                            <option value="other">Other</option>
+                          </select>
+                        </div>
+                        <div className="flex items-end pb-1.5">
+                          <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(profile.isMinorOrParentalConsent)}
+                              onChange={(e) => handleProfileField('isMinorOrParentalConsent', e.target.checked)}
+                              className="rounded border-slate-300 text-orange-500"
+                            />
+                            Applicant is under 18 or requires parental / guardian consent
+                          </label>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Conditional question for Section 5: Sponsorship */}
+                    {section.id === 'sponsorship' && (
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                        <p className="text-xs font-bold text-slate-800 mb-2">
+                          Is your trip financially sponsored by another person?
+                        </p>
+                        <div className="flex gap-2">
+                          {[
+                            { val: true, label: 'Yes' },
+                            { val: false, label: 'No' },
+                          ].map((opt) => (
+                            <button
+                              key={String(opt.val)}
+                              type="button"
+                              onClick={() => handleProfileField('isSponsored', opt.val)}
+                              className={`rounded-lg border px-4 py-1.5 text-xs font-bold transition ${
+                                profile.isSponsored === opt.val
+                                  ? 'border-orange-500 bg-orange-500 text-white'
+                                  : 'border-slate-200 bg-white text-slate-700 hover:border-orange-300'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Conditional question for Section 6: Previous Visa Refusal */}
+                    {section.id === 'visa_refusal' && (
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                        <p className="text-xs font-bold text-slate-800 mb-2">
+                          Have you previously been refused a visa?
+                        </p>
+                        <div className="flex gap-2">
+                          {[
+                            { val: true, label: 'Yes' },
+                            { val: false, label: 'No' },
+                          ].map((opt) => (
+                            <button
+                              key={String(opt.val)}
+                              type="button"
+                              onClick={() => handleProfileField('hasPriorRefusal', opt.val)}
+                              className={`rounded-lg border px-4 py-1.5 text-xs font-bold transition ${
+                                profile.hasPriorRefusal === opt.val
+                                  ? 'border-orange-500 bg-orange-500 text-white'
+                                  : 'border-slate-200 bg-white text-slate-700 hover:border-orange-300'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Document upload cards for this section */}
+                    {sectionDocs.length === 0 && (section.id === 'sponsorship' || section.id === 'visa_refusal' || section.id === 'family') ? (
+                      <p className="text-xs text-slate-400 italic">
+                        No additional documents required based on your current selection.
+                      </p>
+                    ) : (
+                      sectionDocs.map((item) => {
+                        const uploaded = myDocs.filter((d) => docMatchesItem(d, item.id) && !d.isOtherDocument)
+                        return (
+                          <DocumentUploadCard
+                            key={item.id}
+                            item={item}
+                            uploadedDocs={uploaded}
+                            onUploadFile={(file, replaceDocId) => handleUploadItem(file, item, section.id, replaceDocId)}
+                            onPreviewDoc={handlePreview}
+                            onDownloadDoc={handleDownload}
+                            onDeleteDoc={handleDelete}
+                            uploading={uploadingKey === item.id}
+                            uploadProgress={uploadProgress}
+                            downloadingId={downloadingId}
+                            deletingId={deletingId}
+                          />
+                        )
+                      })
+                    )}
+
+                    {/* Dynamic Other Document section (if enabled for this section & section is visible) */}
+                    {section.allowOtherDocument !== false &&
+                      (section.id !== 'sponsorship' || profile.isSponsored === true) &&
+                      (section.id !== 'visa_refusal' || profile.hasPriorRefusal === true) && (
+                        <OtherDocumentSection
+                          sectionId={section.id}
+                          otherDocs={customOtherDocs}
+                          onUploadOther={handleUploadOther}
+                          onRenameOther={handleRenameOther}
+                          onPreviewDoc={handlePreview}
+                          onDownloadDoc={handleDownload}
+                          onDeleteDoc={handleDelete}
+                          uploadingKey={uploadingKey}
+                          uploadProgress={uploadProgress}
+                          downloadingId={downloadingId}
+                          deletingId={deletingId}
+                        />
+                      )}
+                  </div>
+                )}
+              </div>
+            )
+          })}
+
+          {/* Preserve any legacy / switched-visa-type uploads that are outside active checklist */}
+          {unmatchedLegacyDocs.length > 0 && (
+            <div className="rounded-2xl border border-slate-200 bg-white p-5">
+              <h3 className="text-sm font-extrabold text-slate-900 mb-1">Previously Uploaded Documents</h3>
+              <p className="text-xs text-slate-500 mb-3">
+                Existing files preserved from earlier uploads or another visa type.
+              </p>
+              <div className="space-y-2">
+                {unmatchedLegacyDocs.map((doc) => (
+                  <DocumentUploadCard
+                    key={doc._id}
+                    item={{
+                      id: doc.documentType || doc.category || doc._id,
+                      name: doc.customType || doc.originalName,
+                      description: `Category: ${doc.category || 'other'}`,
+                      requirement: 'optional',
+                      allowMultiple: false,
+                    }}
+                    uploadedDocs={[doc]}
+                    onUploadFile={(file, replaceDocId) =>
+                      handleUploadItem(file, { id: doc.documentType || doc.category || 'other', name: doc.customType || doc.originalName }, doc.sectionId || 'additional_supporting', replaceDocId)
+                    }
+                    onPreviewDoc={handlePreview}
+                    onDownloadDoc={handleDownload}
+                    onDeleteDoc={handleDelete}
+                    downloadingId={downloadingId}
+                    deletingId={deletingId}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Draft & Submit Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-5">
+            <div>
+              <p className="text-sm font-extrabold text-slate-900">
+                Status:{' '}
+                <span className={clientProfile.documentsSubmissionStatus === 'submitted' ? 'text-emerald-600' : 'text-amber-600'}>
+                  {clientProfile.documentsSubmissionStatus === 'submitted' ? 'Submitted for Review' : 'Draft Saved'}
+                </span>
+              </p>
+              <p className="text-xs text-slate-500">
+                {progress.missingMandatory.length === 0
+                  ? 'All mandatory documents are uploaded. You can submit your application documents now.'
+                  : `${progress.missingMandatory.length} mandatory document(s) remaining before final submission.`}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  handleSavePrefs({ documentVisaType: visaType, documentProfile: profile })
+                  notify('success', 'Draft saved. You can return anytime to complete your uploads.')
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+              >
+                <Save className="h-4 w-4" /> Save Draft
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={handleSubmitFinal}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-orange-500 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-orange-600 disabled:opacity-50"
+              >
+                <Send className="h-4 w-4" />
+                {submitting ? 'Submitting…' : 'Submit Documents'}
+              </button>
+            </div>
           </div>
         </div>
       )}
 
-      {docs.length === 0 && !loading && (
-        <EmptyState title="No documents yet" description="Tap any document type above to upload your first file" />
+      {myDocs.length === 0 && teamDocs.length === 0 && !visaType && (
+        <EmptyState
+          icon="📂"
+          title="No documents uploaded yet"
+          subtitle="Select your visa type above to view and upload your required documents."
+        />
       )}
 
-      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+      {/* Preview Modal */}
+      {preview && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          onClick={closePreview}
+        >
+          <div
+            className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
+              <p className="truncate text-sm font-bold text-slate-900">
+                {preview.doc.customType || preview.doc.originalName}
+              </p>
+              <button
+                type="button"
+                onClick={closePreview}
+                className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-auto bg-slate-100 p-4 flex items-center justify-center">
+              {preview.isImage ? (
+                <img src={preview.url} alt={preview.doc.originalName} className="max-h-[75vh] w-auto rounded-lg object-contain" />
+              ) : (
+                <iframe src={preview.url} title={preview.doc.originalName} className="h-[75vh] w-full rounded-lg border-0 bg-white" />
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

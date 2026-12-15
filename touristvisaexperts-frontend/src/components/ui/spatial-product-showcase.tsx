@@ -1,10 +1,10 @@
+import { Link } from 'react-router'
 import { motion } from 'motion/react'
 import {
   Globe, Footprints, FileCheck2, BellRing, Luggage,
   HelpCircle, FileWarning, Clock, AlertTriangle,
   Plane, UserCircle2, ShieldCheck,
 } from 'lucide-react'
-import { useNavigation } from '../../context/NavigationContext'
 import withExpertsImg from '../../assets/dest-usa-couple.jpg'
 import onYourOwnImg from '../../assets/why-on-your-own.jpg'
 
@@ -62,8 +62,6 @@ function FramedPhoto({ src, alt, glow, badge, badgeColor }: { src: string; alt: 
 }
 
 export default function DestinationShowcase() {
-  const { openVisaAssistance, openRejectedVisa } = useNavigation()
-
   return (
     <section className="relative w-full bg-zinc-950 text-zinc-100 overflow-hidden py-16">
       {/* Ambient glows */}
@@ -130,13 +128,13 @@ export default function DestinationShowcase() {
               ))}
             </div>
 
-            <button
-              onClick={openVisaAssistance}
+            <Link
+              to="/visa-assistance"
               className="mt-6 w-full py-3 rounded-xl font-bold text-sm text-white flex items-center justify-center gap-2 transition-transform hover:-translate-y-0.5"
               style={{ background: 'linear-gradient(135deg,#10B981 0%,#3B82F6 100%)' }}
             >
               <Plane className="w-4 h-4" /> Start My Visa Application
-            </button>
+            </Link>
           </motion.div>
 
           {/* ── Applying On Your Own ── */}
@@ -177,12 +175,12 @@ export default function DestinationShowcase() {
               ))}
             </div>
 
-            <button
-              onClick={() => openRejectedVisa()}
+            <Link
+              to="/rejected-visa"
               className="mt-6 w-full py-3 rounded-xl font-bold text-sm text-white flex items-center justify-center gap-2 bg-zinc-800 border border-white/10 hover:bg-zinc-700 transition-colors"
             >
               <UserCircle2 className="w-4 h-4" /> See What You Need to Know
-            </button>
+            </Link>
           </motion.div>
         </div>
 

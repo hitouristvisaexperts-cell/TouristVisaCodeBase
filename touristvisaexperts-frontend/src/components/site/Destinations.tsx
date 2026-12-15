@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Link } from "react-router";
 import { ArrowRight, Star } from "lucide-react";
 import { SectionHeading } from "./SectionHeading";
 import { FlagBadge } from "./FlagBadge";
@@ -36,7 +37,7 @@ const DEFAULT_ITEMS: Item[] = [
 ];
 
 export const Destinations = () => {
-  const { openVisaDetails, openAllDestinations } = useNavigation()
+  const { openAllDestinations } = useNavigation()
   const [items, setItems] = useState<Item[]>(DEFAULT_ITEMS)
 
   useEffect(() => {
@@ -104,22 +105,28 @@ export const Destinations = () => {
                 <p className="mx-auto mt-2 min-h-[54px] text-[11px] leading-snug text-muted-foreground line-clamp-3 sm:mt-3 sm:min-h-[42px] sm:text-xs sm:leading-relaxed">
                   {it.tagline}
                 </p>
-                <button
-                  onClick={() => openVisaDetails(it.country, it.flag)}
+                <Link
+                  to={`/visa/${it.country.replace(/\s+/g, '')}touristvisa`}
                   className={`mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-full px-2 py-2 text-xs font-bold transition sm:mt-5 sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm ${
                     "border border-orange-200 text-orange-600 hover:border-orange-500 hover:bg-orange-500 hover:text-white"
                   }`}
                 >
                   Explore Visas <ArrowRight className="h-4 w-4" />
-                </button>
+                </Link>
               </div>
             </article>
           ))}
 
           {/* 8th cell — jumps to the hero visa checker */}
-          <article
+          <Link
+            to="/#hero"
             className="group relative flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-primary/30 bg-primary/5 p-4 sm:p-6 text-center transition-all hover:border-primary/60 hover:bg-primary/10 cursor-pointer"
-            onClick={openAllDestinations}
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                openAllDestinations();
+              }
+            }}
           >
             <div
               className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-orange shadow-orange"
@@ -134,7 +141,7 @@ export const Destinations = () => {
             <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-orange px-3 py-2 text-xs sm:gap-2 sm:px-5 sm:py-2.5 sm:text-sm font-bold text-white shadow-orange transition-transform group-hover:-translate-y-0.5">
               Check Requirements <ArrowRight className="h-4 w-4" />
             </span>
-          </article>
+          </Link>
         </div>
       </div>
     </section>

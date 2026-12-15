@@ -18,6 +18,8 @@ const {
   getDocuments,
   updateStatus,
   downloadDocument,
+  verifyDocument,
+  requestAdditionalDocument,
   resolveFlag,
   raiseClientFlag,
 } = require('../controllers/teamController');
@@ -76,6 +78,8 @@ router.post(
 );
 router.get('/clients/:id/documents', getDocuments);
 router.get('/clients/:id/documents/:docId/download', downloadDocument);
+router.put('/clients/:id/documents/:docId/verify', verifyDocument);
+router.post('/clients/:id/documents/request', requestAdditionalDocument);
 
 // OCR
 router.post('/clients/:id/documents/:docId/ocr', runOCR);

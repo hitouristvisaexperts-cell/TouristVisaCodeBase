@@ -7,9 +7,9 @@ const FIRST_STAGE_KEY = allStageKeys[0]; // 'STAGE_1_WELCOME_SETUP'
 
 const familyMemberSchema = new mongoose.Schema(
   {
-    name:           { type: String, trim: true, required: true },
-    relation:       { type: String, trim: true }, // spouse, child, parent, sibling, other
-    dateOfBirth:    { type: String, trim: true },
+    name: { type: String, trim: true, required: true },
+    relation: { type: String, trim: true }, // spouse, child, parent, sibling, other
+    dateOfBirth: { type: String, trim: true },
     passportNumber: { type: String, trim: true },
   },
   { _id: false }
@@ -94,27 +94,55 @@ const clientSchema = new mongoose.Schema(
     paymentId: { type: String, trim: true },
     orderId: { type: String, trim: true },
     isPurchased: { type: Boolean, default: false },
-    paidAmount:    { type: Number, default: 0 }, // in INR Rupees (e.g. 25000)
-    couponUsed:    { type: String, trim: true, default: '' },
-    refundAmount:  { type: Number, default: 0 }, // in INR Rupees (e.g. 5000)
-    refundStatus:  { type: String, enum: ['none', 'partial', 'full'], default: 'none' },
-    refundReason:  { type: String, trim: true, default: '' },
-    refundedAt:    { type: Date },
-    refundedBy:    { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    paidAmount: { type: Number, default: 0 }, // in INR Rupees (e.g. 25000)
+    couponUsed: { type: String, trim: true, default: '' },
+    refundAmount: { type: Number, default: 0 }, // in INR Rupees (e.g. 5000)
+    refundStatus: { type: String, enum: ['none', 'partial', 'full'], default: 'none' },
+    refundReason: { type: String, trim: true, default: '' },
+    refundedAt: { type: Date },
+    refundedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     remarks: { type: String, trim: true, maxlength: 2000 },
 
     // Client-raised flag (issue at current stage)
-    flagged:      { type: Boolean, default: false },
-    flagMessage:  { type: String, trim: true, maxlength: 500, default: '' },
-    flaggedAt:    { type: Date },
-    flagStage:    { type: String, trim: true },
+    flagged: { type: Boolean, default: false },
+    flagMessage: { type: String, trim: true, maxlength: 500, default: '' },
+    flaggedAt: { type: Date },
+    flagStage: { type: String, trim: true },
 
     // ── Inactivity tracking (45-day compliance auto-close) ──────────────────
-    lastRequestAt:   { type: Date, default: null }, // set when we ask the client for something and are awaiting a response
-    lastResponseAt:  { type: Date, default: null }, // set when the client responds (document upload, etc.)
+    lastRequestAt: { type: Date, default: null }, // set when we ask the client for something and are awaiting a response
+    lastResponseAt: { type: Date, default: null }, // set when the client responds (document upload, etc.)
     inactivityRemindersSent: { type: [Number], default: [] }, // e.g. [7, 14, 21, 30, 35] — prevents duplicate sends
-    inactivityAutoClosed:    { type: Boolean, default: false },
-    inactivityAutoClosedAt:  { type: Date, default: null },
+    inactivityAutoClosed: { type: Boolean, default: false },
+    inactivityAutoClosedAt: { type: Date, default: null },
+
+    // ── Dynamic Document Checklist & Submission State ───────────────────────
+    documentVisaType: { type: String, enum: ['', 'tourist', 'student', 'business'], default: '' },
+    documentProfile: {
+      applicantStatus: { type: String, enum: ['', 'student', 'employee', 'self_employed', 'retired'], default: '' },
+      maritalStatus: { type: String, enum: ['', 'single', 'married', 'other'], default: '' },
+      isMinorOrParentalConsent: { type: Boolean, default: false },
+      isSponsored: { type: Boolean, default: null },
+      hasPriorRefusal: { type: Boolean, default: null },
+    },
+    documentsSubmissionStatus: { type: String, enum: ['draft', 'submitted'], default: 'draft' },
+    documentsSubmittedAt: { type: Date, default: null },
+    additionalRequestedDocs: {
+      type: [
+        new mongoose.Schema(
+          {
+            sectionId: { type: String, trim: true, default: 'additional_supporting' },
+            documentId: { type: String, trim: true },
+            label: { type: String, required: true, trim: true, maxlength: 120 },
+            note: { type: String, trim: true, maxlength: 500, default: '' },
+            requestedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+            requestedAt: { type: Date, default: Date.now },
+          },
+          { _id: true }
+        ),
+      ],
+      default: [],
+    },
   },
   { timestamps: true }
 );

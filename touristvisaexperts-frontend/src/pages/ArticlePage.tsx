@@ -1,9 +1,9 @@
 import { useEffect, useMemo } from 'react'
+import { Link } from 'react-router'
 import { motion } from 'motion/react'
 import { ArrowLeft, Calendar, Clock, Tag } from 'lucide-react'
 import DOMPurify from 'dompurify'
 import Navbar from '../components/Navbar'
-import { useNavigation } from '../context/NavigationContext'
 
 interface Article {
   _id: string
@@ -22,8 +22,6 @@ interface ArticlePageProps {
 }
 
 export default function ArticlePage({ article }: ArticlePageProps) {
-  const { navigateTo } = useNavigation()
-
   // Sanitize HTML to prevent XSS — allow safe formatting tags only
   const safeContent = useMemo(() =>
     DOMPurify.sanitize(article.content, {
@@ -60,21 +58,21 @@ export default function ArticlePage({ article }: ArticlePageProps) {
         }} />
 
         {/* Back button */}
-        <button
-          onClick={() => window.history.back()}
+        <Link
+          to="/blog"
           style={{
             position: 'absolute', top: 88, left: 24,
             display: 'flex', alignItems: 'center', gap: 6,
             background: 'rgba(255,255,255,0.12)', backdropFilter: 'blur(8px)',
             border: '1px solid rgba(255,255,255,0.2)', borderRadius: 99,
             color: '#fff', padding: '7px 14px', fontSize: 13, fontWeight: 600,
-            cursor: 'pointer', transition: 'all 0.2s',
+            cursor: 'pointer', transition: 'all 0.2s', textDecoration: 'none',
           }}
           onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,0.22)' }}
           onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,0.12)' }}
         >
           <ArrowLeft size={14} /> Back to Blog
-        </button>
+        </Link>
 
         {/* Hero text */}
         <div style={{
@@ -163,26 +161,28 @@ export default function ArticlePage({ article }: ArticlePageProps) {
               Our specialists can help you understand requirements and prepare your documents.
             </p>
             <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
-              <button
-                onClick={() => navigateTo('consultation')}
+              <Link
+                to="/consultation"
                 style={{
                   padding: '12px 28px', borderRadius: 99, border: 'none', cursor: 'pointer',
                   background: 'linear-gradient(135deg,#F97316,#f85c00)', color: '#fff',
                   fontSize: 14, fontWeight: 700, boxShadow: '0 4px 16px rgba(249,115,22,0.4)',
+                  textDecoration: 'none', display: 'inline-block',
                 }}
               >
                 Book a Consultation
-              </button>
-              <button
-                onClick={() => navigateTo('resources')}
+              </Link>
+              <Link
+                to="/blog"
                 style={{
                   padding: '12px 28px', borderRadius: 99, cursor: 'pointer',
                   background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)',
                   color: '#fff', fontSize: 14, fontWeight: 600,
+                  textDecoration: 'none', display: 'inline-block',
                 }}
               >
                 More Articles
-              </button>
+              </Link>
             </div>
           </div>
         </motion.div>

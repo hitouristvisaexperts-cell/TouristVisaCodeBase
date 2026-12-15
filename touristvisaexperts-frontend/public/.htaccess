@@ -2,9 +2,32 @@
   RewriteEngine On
   RewriteBase /
   RewriteRule ^index\.html$ - [L]
-  RewriteCond %{REQUEST_FILENAME} !-f
-  RewriteCond %{REQUEST_FILENAME} !-d
-  RewriteRule . /index.html [L]
+
+  # Do not rewrite existing files or directories
+  RewriteCond %{REQUEST_FILENAME} -f [OR]
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteRule ^ - [L]
+
+  # Do not intercept backend API or socket paths if proxied on the same domain
+  RewriteRule ^(api|uploads|socket\.io)(/|$) - [L]
+
+  # Valid static website routes -> serve SPA index.html with HTTP 200
+  RewriteRule ^(about|visa-assistance|consultation|flight-reservation|checkout|client-portal|refund-guarantee|rejected-visa|documents|article|terms|refund-policy|cancellation|privacy|disclaimer|data-retention|contact|blog|resources|specialist-standard|guarantee-specialist)/?$ /index.html [L,NC]
+
+  # Valid dynamic blog article routes -> serve SPA index.html with HTTP 200
+  RewriteRule ^blog/[^/]+/?$ /index.html [L,NC]
+
+  # Valid dynamic visa & checkout routes (39 supported destinations) -> serve SPA index.html with HTTP 200
+  RewriteRule ^((IN|GB|US|EU|OT)/)?visa/(USA|UK|Canada|Australia|Schengen|UAE|Turkey|NewZealand|Japan|Germany|France|Italy|Spain|Netherlands|Singapore|Austria|Belgium|Bulgaria|Croatia|CzechRepublic|Denmark|Estonia|Finland|Greece|Hungary|Iceland|Latvia|Liechtenstein|Lithuania|Luxembourg|Malta|Norway|Poland|Portugal|Romania|Slovakia|Slovenia|Sweden|Switzerland)touristvisa/?$ /index.html [L,NC]
+  RewriteRule ^checkout/((IN|GB|US|EU|OT)/)?(USA|UK|Canada|Australia|Schengen|UAE|Turkey|NewZealand|Japan|Germany|France|Italy|Spain|Netherlands|Singapore|Austria|Belgium|Bulgaria|Croatia|CzechRepublic|Denmark|Estonia|Finland|Greece|Hungary|Iceland|Latvia|Liechtenstein|Lithuania|Luxembourg|Malta|Norway|Poland|Portugal|Romania|Slovakia|Slovenia|Sweden|Switzerland)touristvisa/?$ /index.html [L,NC]
+
+  # Valid auth & portal routes -> serve SPA index.html with HTTP 200
+  RewriteRule ^(login|tve-console-7x9k|register|auth|forgot-password|change-password)/?$ /index.html [L]
+  RewriteRule ^reset-password/[^/]+/?$ /index.html [L]
+  RewriteRule ^(admin|manager|team|client)(/.*)?$ /index.html [L]
+
+  # All other unknown routes -> return true HTTP 404 (ErrorDocument serves custom React 404 UI)
+  RewriteRule . - [R=404,L]
 </IfModule>
 
 ErrorDocument 404 /index.html

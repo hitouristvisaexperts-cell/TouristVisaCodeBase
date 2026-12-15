@@ -30,8 +30,8 @@ import AdminArticles from './pages/admin/Articles'
 import AdminPricing from './pages/admin/Pricing'
 import AdminEnquiries from './pages/admin/Enquiries'
 import AdminTestimonials from './pages/admin/Testimonials'
-import AdminRefunds from './pages/admin/Refunds'
 import AdminDestinations from './pages/admin/Destinations'
+import AdminDocumentRequirements from './pages/admin/DocumentRequirements'
 
 // Manager Pages
 import ManagerDashboard from './pages/manager/Dashboard'
@@ -51,7 +51,6 @@ import ClientStatus from './pages/client/Status'
 import ClientDocuments from './pages/client/Documents'
 import ClientMeetings from './pages/client/Meetings'
 import ClientNotifications from './pages/client/Notifications'
-import ClientFAQs from './pages/client/FAQs'
 import ClientSupport from './pages/client/Support'
 
 // Public Website App
@@ -119,7 +118,6 @@ export default function App() {
             <Route path="dashboard" element={<AdminDashboard />} />
             <Route path="clients" element={<AdminClients />} />
             <Route path="clients/:id" element={<AdminClientDetail />} />
-            <Route path="refunds" element={<AdminRefunds />} />
             <Route path="team" element={<AdminTeam />} />
             <Route path="faqs" element={<AdminFAQs />} />
             <Route path="audit-logs" element={<AuditLogs />} />
@@ -132,6 +130,7 @@ export default function App() {
             <Route path="articles" element={<AdminArticles />} />
             <Route path="testimonials" element={<AdminTestimonials />} />
             <Route path="destinations" element={<AdminDestinations />} />
+            <Route path="document-requirements" element={<AdminDocumentRequirements />} />
           </Route>
 
           {/* ── Manager Routes ── */}
@@ -172,7 +171,6 @@ export default function App() {
             <Route path="documents" element={<ClientDocuments />} />
             <Route path="meetings" element={<ClientMeetings />} />
             <Route path="notifications" element={<ClientNotifications />} />
-            <Route path="faqs" element={<ClientFAQs />} />
             <Route path="support" element={<ClientSupport />} />
           </Route>
 

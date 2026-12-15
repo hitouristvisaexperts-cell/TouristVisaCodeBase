@@ -11,7 +11,7 @@ const ROLE_CONFIG = {
     navItems: [
       { to: '/admin/dashboard',  label: 'Dashboard',    icon: 'dashboard'  },
       { to: '/admin/clients',    label: 'Clients',      icon: 'clients'    },
-      { to: '/admin/refunds',    label: 'Refunds',      icon: 'refund'     },
+      { to: '/admin/document-requirements', label: 'Document Requirements', icon: 'docs' },
       { to: '/admin/team',       label: 'Team',         icon: 'team'       },
       { to: '/admin/faqs',       label: 'FAQs',         icon: 'faq'        },
       { to: '/admin/audit-logs', label: 'Audit Logs',   icon: 'logs'       },
@@ -58,11 +58,10 @@ const ROLE_CONFIG = {
     glowColor: 'rgba(139,92,246,0.12)',
     label: 'Client Portal',
     navItems: [
-      { to: '/client/status',        label: 'My Application',  icon: 'status'    },
-      { to: '/client/documents',     label: 'Documents',       icon: 'docs'      },
+      { to: '/client/status',        label: 'My Application',   icon: 'status'    },
+      { to: '/client/documents',     label: 'Upload Documents', icon: 'docs'      },
       { to: '/client/meetings',      label: 'Meetings',        icon: 'calendar'  },
       { to: '/client/notifications', label: 'Notifications',   icon: 'bell'      },
-      { to: '/client/faqs',          label: 'FAQs',            icon: 'faq'       },
       { to: '/client/support',       label: 'Support',         icon: 'support'   },
       { to: '/change-password',      label: 'Change Password', icon: 'lock'      },
     ],

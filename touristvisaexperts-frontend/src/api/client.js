@@ -3,24 +3,36 @@ import api from './axios'
 export const getCases = () => api.get('/client/cases')
 export const getStatus = (clientId) => api.get('/client/status', { params: { clientId } })
 export const getDocuments = (clientId) => api.get('/client/documents', { params: { clientId } })
-export const uploadDocument = (file, category, notes, familyMember = '', clientId) =>
+export const updateDocumentPreferences = (payload, clientId) =>
+  api.put('/client/documents/preferences', { ...payload, clientId })
+export const uploadDocument = (file, category, notes, familyMember = '', clientId, extra = {}) =>
   new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => {
       const base64 = reader.result.split(',')[1]
-      api.post('/client/documents', {
-        originalName: file.name,
-        mimeType: file.type,
-        category,
-        notes,
-        data: base64,
-        familyMember,
-        clientId,
-      }).then(resolve).catch(reject)
+      const { onUploadProgress, ...rest } = extra || {}
+      api.post(
+        '/client/documents',
+        {
+          originalName: file.name,
+          mimeType: file.type,
+          category,
+          notes,
+          data: base64,
+          familyMember,
+          clientId,
+          ...rest,
+        },
+        onUploadProgress ? { onUploadProgress } : undefined
+      ).then(resolve).catch(reject)
     }
     reader.onerror = reject
     reader.readAsDataURL(file)
   })
+export const updateDocumentMeta = (docId, customType, clientId) =>
+  api.put(`/client/documents/${docId}`, { customType, clientId })
+export const submitDocuments = (familyMember = '', clientId) =>
+  api.post('/client/documents/submit', { familyMember, clientId })
 export const getMeetings = (clientId) => api.get('/client/meetings', { params: { clientId } })
 export const getNotifications = () => api.get('/client/notifications')
 export const markRead = (id) => api.put(`/client/notifications/${id}/read`)

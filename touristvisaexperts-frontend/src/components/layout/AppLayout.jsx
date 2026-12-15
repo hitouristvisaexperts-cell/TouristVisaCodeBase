@@ -9,6 +9,7 @@ import { getStatus } from '../../api/client'
 const PAGE_MAP = {
   '/admin/dashboard':      { title: 'Dashboard',       sub: 'Overview of all visa applications' },
   '/admin/clients':        { title: 'Clients',          sub: 'Manage all client accounts' },
+  '/admin/document-requirements': { title: 'Document Requirements', sub: 'Document Management — configure visa document checklists' },
   '/admin/team':           { title: 'Team Members',     sub: 'Manage your consultant team' },
   '/admin/faqs':           { title: 'FAQs',             sub: 'Manage frequently asked questions' },
   '/admin/audit-logs':     { title: 'Audit Logs',       sub: 'System activity and event history' },
@@ -21,10 +22,9 @@ const PAGE_MAP = {
   '/team/clients':         { title: 'My Clients',       sub: 'Clients assigned to you' },
   '/team/notifications':   { title: 'Notifications',    sub: 'Your team notifications' },
   '/client/status':        { title: 'My Application',  sub: 'Track your visa application progress' },
-  '/client/documents':     { title: 'Documents',        sub: 'Upload and manage your documents' },
+  '/client/documents':     { title: 'Upload Documents', sub: 'Upload and manage your documents' },
   '/client/meetings':      { title: 'Meetings',         sub: 'Your scheduled consultation calls' },
   '/client/notifications': { title: 'Notifications',   sub: 'Updates on your application' },
-  '/client/faqs':          { title: 'FAQs',             sub: 'Frequently asked questions' },
   '/client/support':       { title: 'Support',          sub: 'Contact our team for help' },
 }
 
@@ -238,7 +238,7 @@ function AppLayoutInner() {
     return () => mo.disconnect()
   }, [])
 
-  const OPEN_ROUTES = ['/client/faqs', '/client/support']
+  const OPEN_ROUTES = ['/client/support']
   const isOpenRoute = OPEN_ROUTES.some(p => pathname.startsWith(p))
   const showUpgrade = user?.role === 'client' && isPurchased === false && !isOpenRoute
 

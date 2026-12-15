@@ -1,19 +1,32 @@
-import { ArrowRight, HelpCircle, ShieldCheck, Clock, FileText, Lock, Mic, Award, Headphones, Mail } from "lucide-react";
+import { ArrowRight, HelpCircle, ShieldCheck, Plane, Award, Headphones, Mail } from "lucide-react";
+import { Link } from "react-router";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { useNavigation } from "@/context/NavigationContext";
 import { ScrollReveal } from "@/components/magicui/scroll-reveal";
 
 export const faqs = [
-  { Icon: Clock,        q: "How long does the visa process take?",         a: "Most tourist visa applications are processed within 5–15 business days, depending on the destination country and embassy workload." },
-  { Icon: ShieldCheck,  q: "Do you offer consultation for visa rejections?", a: "Yes — we provide a thorough review of your previous application and help you reapply with stronger documentation." },
-  { Icon: FileText,     q: "What documents are required for visa?",          a: "Typically a valid passport, photographs, proof of funds, travel itinerary, and any country-specific documents. We provide a complete checklist." },
-  { Icon: Lock,         q: "Is my information secure with you?",             a: "Absolutely. All data is encrypted and stored securely. We never share your information with third parties." },
-  { Icon: Mic,          q: "Can you help with visa interview preparation?",  a: "Yes, our experts conduct mock interviews and share commonly asked questions to help you feel confident." },
-  { Icon: Award,        q: "What is your success rate?",                     a: "We do not publish a success rate. Every application is assessed independently by the relevant authority. Our role is to assist applicants with understanding requirements, preparing supporting documents and organising their applications. The final decision remains with the relevant visa or immigration authority." },
+  {
+    Icon: Award,
+    q: "Why Tourist Visa Experts?",
+    a: "Applying for a visa can be confusing and time-consuming. Our team simplifies the process by helping you organise your documents, understand application requirements and give you the confidence. Our aim is to make your visa journey smoother and less stressful.",
+  },
+  {
+    Icon: Plane,
+    q: "Do I need to purchase flight tickets before applying for a visa?",
+    a: "Not necessarily. Requirements vary by destination. We help you understand the published requirements and provide suitable flight reservation support, where applicable.",
+  },
+  {
+    Icon: ShieldCheck,
+    q: "Are your flight reservations genuine and verifiable?",
+    a: "Yes. We provide genuine unpaid flight reservations with actual Passenger Name Records (PNRs). Their validity depends on the airline's booking conditions, and acceptance depends on the relevant visa authority. Every dummy ticket in the world works exactly the same way.",
+  },
+  {
+    Icon: Headphones,
+    q: "Can I book a consultation before starting my visa application?",
+    a: "Absolutely! You can book a paid consultation to discuss your documentation requirements, understand the application process and explore how we can assist you.",
+  },
 ];
 
 export const FAQ = () => {
-  const { openConsultation, navigateTo } = useNavigation();
   return (
   <section id="faq" className="container mx-auto px-4 py-20 scroll-mt-24">
     <ScrollReveal direction="up" delay={0} duration={800}>
@@ -69,8 +82,8 @@ export const FAQ = () => {
             </p>
           </div>
 
-          <button
-            onClick={openConsultation}
+          <Link
+            to="/consultation"
             className="group flex items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-orange-500 to-orange-600 px-6 py-3.5 text-sm font-bold text-white shadow-[0_6px_24px_rgba(249,115,22,0.4)] transition-all duration-300 hover:shadow-[0_10px_32px_rgba(249,115,22,0.55)] hover:-translate-y-0.5"
           >
             <Headphones className="h-4 w-4" />
@@ -78,15 +91,15 @@ export const FAQ = () => {
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20 transition-transform duration-300 group-hover:translate-x-0.5">
               <ArrowRight className="h-3.5 w-3.5" />
             </span>
-          </button>
+          </Link>
 
-          <button
-            onClick={() => navigateTo('contact')}
+          <Link
+            to="/contact"
             className="flex items-center justify-center gap-2.5 rounded-2xl border border-white/20 bg-white/5 px-6 py-3.5 text-sm font-bold text-white transition-all duration-300 hover:bg-white/10"
           >
             <Mail className="h-4 w-4" />
             Send us a message
-          </button>
+          </Link>
         </div>
 
       </div>

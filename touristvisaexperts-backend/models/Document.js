@@ -19,23 +19,14 @@ const documentSchema = new mongoose.Schema(
     mimeType: { type: String },
     category: {
       type: String,
-      enum: [
-        'passport',
-        'bank_statement',
-        'employment',
-        'travel_insurance',
-        'flight_ticket',
-        'hotel_booking',
-        'cover_letter',
-        'application_form',
-        'sponsor_documents',
-        'previous_visa_stamps',
-        'property_funds',
-        'other',
-        'custom',
-      ],
+      trim: true,
       default: 'other',
     },
+    sectionId: { type: String, trim: true, default: '' },
+    documentType: { type: String, trim: true, default: '' },
+    visaType: { type: String, enum: ['', 'tourist', 'student', 'business'], default: '' },
+    applicantStatus: { type: String, trim: true, default: '' },
+    isOtherDocument: { type: Boolean, default: false },
     uploadedByRole: {
       type: String,
       enum: ['admin', 'team', 'client'],
@@ -59,6 +50,16 @@ const documentSchema = new mongoose.Schema(
       default: null,
     },
 
+    // Admin / Team verification status for client-uploaded documents
+    verificationStatus: {
+      type: String,
+      enum: ['uploaded', 'under_review', 'approved', 'rejected', 'reupload_required'],
+      default: 'uploaded',
+    },
+    rejectionReason: { type: String, trim: true, maxlength: 500, default: '' },
+    verifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    verifiedAt: { type: Date, default: null },
+
     // DPDP Act Statutory Compliance (Data Retention & Erasure)
     isPurged:    { type: Boolean, default: false, index: true },
     purgedAt:    { type: Date },
@@ -66,5 +67,7 @@ const documentSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+documentSchema.index({ client: 1, createdAt: -1 });
 
 module.exports = mongoose.model('Document', documentSchema);

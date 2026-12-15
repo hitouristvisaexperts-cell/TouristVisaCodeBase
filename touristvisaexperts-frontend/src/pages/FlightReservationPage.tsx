@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
+import { createPortal } from 'react-dom'
 import { loadStripe } from '@stripe/stripe-js'
 import type { Stripe, StripeCardElement } from '@stripe/stripe-js'
 import {
@@ -15,7 +16,7 @@ import {
   Plus, Check, ArrowRight, Shield, BadgeCheck,
   Users, PlaneTakeoff, PlaneLanding,
   ChevronRight, Star, FileCheck,
-  CheckCircle2, ChevronUp, Ticket, Download,
+  CheckCircle2, ChevronUp, Ticket, Download, X,
 } from 'lucide-react'
 
 import destUsaFlight from '../assets/dest-usa-flight.jpg'
@@ -25,8 +26,10 @@ import destUK from '../assets/dest-uk.jpg'
 import { detectCountryCode } from '../lib/geo'
 import { formatInr, gstBreakdown, addGst, PRICES } from '../lib/pricing'
 import { downloadPaymentReceiptPdf } from '../lib/receiptPdf'
+import { AIRPORTS, searchAirports, normalizeAirportQuery } from '../lib/airports'
+import type { Airport } from '../lib/airports'
 import { PromoCodeBox } from '../components/site/PromoCodeBox'
-import { nameError, isValidEmail } from '../lib/validate'
+import { nameError, titleError, ALLOWED_PASSENGER_TITLES, isValidEmail } from '../lib/validate'
 
 /* ─── Types ──────────────────────────────────────────────────────── */
 type TripType = 'one-way' | 'round-trip'
@@ -35,145 +38,7 @@ type Step = 1 | 2 | 3
 interface Passenger { title: string; firstName: string; lastName: string; email: string }
 interface RouteData { from: string; to: string; departure: string; returnDate: string; tripType: TripType; applyingFrom: string }
 
-const TITLES = ['Mr.', 'Mrs.', 'Ms.', 'Dr.']
-interface Airport { city: string; code: string; country: string }
-const AIRPORTS: Airport[] = [
-  // India
-  { city: 'Mumbai', code: 'BOM', country: 'India' },
-  { city: 'Delhi', code: 'DEL', country: 'India' },
-  { city: 'Bangalore', code: 'BLR', country: 'India' },
-  { city: 'Chennai', code: 'MAA', country: 'India' },
-  { city: 'Hyderabad', code: 'HYD', country: 'India' },
-  { city: 'Kolkata', code: 'CCU', country: 'India' },
-  { city: 'Pune', code: 'PNQ', country: 'India' },
-  { city: 'Ahmedabad', code: 'AMD', country: 'India' },
-  { city: 'Goa', code: 'GOI', country: 'India' },
-  { city: 'Kochi', code: 'COK', country: 'India' },
-  { city: 'Jaipur', code: 'JAI', country: 'India' },
-  { city: 'Lucknow', code: 'LKO', country: 'India' },
-  { city: 'Nagpur', code: 'NAG', country: 'India' },
-  { city: 'Patna', code: 'PAT', country: 'India' },
-  { city: 'Thiruvananthapuram', code: 'TRV', country: 'India' },
-  { city: 'Coimbatore', code: 'CJB', country: 'India' },
-  { city: 'Bhubaneswar', code: 'BBI', country: 'India' },
-  { city: 'Guwahati', code: 'GAU', country: 'India' },
-  { city: 'Amritsar', code: 'ATQ', country: 'India' },
-  { city: 'Indore', code: 'IDR', country: 'India' },
-  // Middle East
-  { city: 'Dubai', code: 'DXB', country: 'UAE' },
-  { city: 'Abu Dhabi', code: 'AUH', country: 'UAE' },
-  { city: 'Sharjah', code: 'SHJ', country: 'UAE' },
-  { city: 'Doha', code: 'DOH', country: 'Qatar' },
-  { city: 'Riyadh', code: 'RUH', country: 'Saudi Arabia' },
-  { city: 'Jeddah', code: 'JED', country: 'Saudi Arabia' },
-  { city: 'Dammam', code: 'DMM', country: 'Saudi Arabia' },
-  { city: 'Kuwait City', code: 'KWI', country: 'Kuwait' },
-  { city: 'Muscat', code: 'MCT', country: 'Oman' },
-  { city: 'Bahrain', code: 'BAH', country: 'Bahrain' },
-  { city: 'Amman', code: 'AMM', country: 'Jordan' },
-  { city: 'Beirut', code: 'BEY', country: 'Lebanon' },
-  { city: 'Tel Aviv', code: 'TLV', country: 'Israel' },
-  // Southeast Asia
-  { city: 'Singapore', code: 'SIN', country: 'Singapore' },
-  { city: 'Bangkok Suvarnabhumi', code: 'BKK', country: 'Thailand' },
-  { city: 'Bangkok Don Mueang', code: 'DMK', country: 'Thailand' },
-  { city: 'Phuket', code: 'HKT', country: 'Thailand' },
-  { city: 'Kuala Lumpur', code: 'KUL', country: 'Malaysia' },
-  { city: 'Jakarta', code: 'CGK', country: 'Indonesia' },
-  { city: 'Bali Denpasar', code: 'DPS', country: 'Indonesia' },
-  { city: 'Manila', code: 'MNL', country: 'Philippines' },
-  { city: 'Ho Chi Minh City', code: 'SGN', country: 'Vietnam' },
-  { city: 'Hanoi', code: 'HAN', country: 'Vietnam' },
-  { city: 'Colombo', code: 'CMB', country: 'Sri Lanka' },
-  { city: 'Dhaka', code: 'DAC', country: 'Bangladesh' },
-  { city: 'Kathmandu', code: 'KTM', country: 'Nepal' },
-  { city: 'Paro', code: 'PBH', country: 'Bhutan' },
-  { city: 'Yangon', code: 'RGN', country: 'Myanmar' },
-  { city: 'Phnom Penh', code: 'PNH', country: 'Cambodia' },
-  // East Asia
-  { city: 'Tokyo Narita', code: 'NRT', country: 'Japan' },
-  { city: 'Tokyo Haneda', code: 'HND', country: 'Japan' },
-  { city: 'Osaka', code: 'KIX', country: 'Japan' },
-  { city: 'Seoul Incheon', code: 'ICN', country: 'South Korea' },
-  { city: 'Beijing', code: 'PEK', country: 'China' },
-  { city: 'Shanghai Pudong', code: 'PVG', country: 'China' },
-  { city: 'Guangzhou', code: 'CAN', country: 'China' },
-  { city: 'Shenzhen', code: 'SZX', country: 'China' },
-  { city: 'Hong Kong', code: 'HKG', country: 'Hong Kong' },
-  { city: 'Taipei', code: 'TPE', country: 'Taiwan' },
-  // Europe
-  { city: 'London Heathrow', code: 'LHR', country: 'United Kingdom' },
-  { city: 'London Gatwick', code: 'LGW', country: 'United Kingdom' },
-  { city: 'Manchester', code: 'MAN', country: 'United Kingdom' },
-  { city: 'Birmingham', code: 'BHX', country: 'United Kingdom' },
-  { city: 'Paris Charles de Gaulle', code: 'CDG', country: 'France' },
-  { city: 'Paris Orly', code: 'ORY', country: 'France' },
-  { city: 'Frankfurt', code: 'FRA', country: 'Germany' },
-  { city: 'Munich', code: 'MUC', country: 'Germany' },
-  { city: 'Berlin', code: 'BER', country: 'Germany' },
-  { city: 'Amsterdam', code: 'AMS', country: 'Netherlands' },
-  { city: 'Madrid', code: 'MAD', country: 'Spain' },
-  { city: 'Barcelona', code: 'BCN', country: 'Spain' },
-  { city: 'Rome Fiumicino', code: 'FCO', country: 'Italy' },
-  { city: 'Milan Malpensa', code: 'MXP', country: 'Italy' },
-  { city: 'Zurich', code: 'ZRH', country: 'Switzerland' },
-  { city: 'Geneva', code: 'GVA', country: 'Switzerland' },
-  { city: 'Vienna', code: 'VIE', country: 'Austria' },
-  { city: 'Brussels', code: 'BRU', country: 'Belgium' },
-  { city: 'Copenhagen', code: 'CPH', country: 'Denmark' },
-  { city: 'Stockholm', code: 'ARN', country: 'Sweden' },
-  { city: 'Oslo', code: 'OSL', country: 'Norway' },
-  { city: 'Helsinki', code: 'HEL', country: 'Finland' },
-  { city: 'Lisbon', code: 'LIS', country: 'Portugal' },
-  { city: 'Prague', code: 'PRG', country: 'Czech Republic' },
-  { city: 'Warsaw', code: 'WAW', country: 'Poland' },
-  { city: 'Budapest', code: 'BUD', country: 'Hungary' },
-  { city: 'Athens', code: 'ATH', country: 'Greece' },
-  { city: 'Istanbul', code: 'IST', country: 'Turkey' },
-  { city: 'Dublin', code: 'DUB', country: 'Ireland' },
-  { city: 'Reykjavik', code: 'KEF', country: 'Iceland' },
-  // North America
-  { city: 'New York JFK', code: 'JFK', country: 'USA' },
-  { city: 'New York Newark', code: 'EWR', country: 'USA' },
-  { city: 'Los Angeles', code: 'LAX', country: 'USA' },
-  { city: 'Chicago O\'Hare', code: 'ORD', country: 'USA' },
-  { city: 'San Francisco', code: 'SFO', country: 'USA' },
-  { city: 'Miami', code: 'MIA', country: 'USA' },
-  { city: 'Dallas Fort Worth', code: 'DFW', country: 'USA' },
-  { city: 'Seattle', code: 'SEA', country: 'USA' },
-  { city: 'Boston', code: 'BOS', country: 'USA' },
-  { city: 'Houston', code: 'IAH', country: 'USA' },
-  { city: 'Atlanta', code: 'ATL', country: 'USA' },
-  { city: 'Washington DC', code: 'IAD', country: 'USA' },
-  { city: 'Las Vegas', code: 'LAS', country: 'USA' },
-  { city: 'Denver', code: 'DEN', country: 'USA' },
-  { city: 'Toronto', code: 'YYZ', country: 'Canada' },
-  { city: 'Vancouver', code: 'YVR', country: 'Canada' },
-  { city: 'Montreal', code: 'YUL', country: 'Canada' },
-  { city: 'Calgary', code: 'YYC', country: 'Canada' },
-  { city: 'Mexico City', code: 'MEX', country: 'Mexico' },
-  { city: 'Cancún', code: 'CUN', country: 'Mexico' },
-  // Australia / Pacific
-  { city: 'Sydney', code: 'SYD', country: 'Australia' },
-  { city: 'Melbourne', code: 'MEL', country: 'Australia' },
-  { city: 'Brisbane', code: 'BNE', country: 'Australia' },
-  { city: 'Perth', code: 'PER', country: 'Australia' },
-  { city: 'Auckland', code: 'AKL', country: 'New Zealand' },
-  // Africa
-  { city: 'Johannesburg', code: 'JNB', country: 'South Africa' },
-  { city: 'Cape Town', code: 'CPT', country: 'South Africa' },
-  { city: 'Nairobi', code: 'NBO', country: 'Kenya' },
-  { city: 'Cairo', code: 'CAI', country: 'Egypt' },
-  { city: 'Lagos', code: 'LOS', country: 'Nigeria' },
-  { city: 'Addis Ababa', code: 'ADD', country: 'Ethiopia' },
-  { city: 'Casablanca', code: 'CMN', country: 'Morocco' },
-  // South America
-  { city: 'São Paulo', code: 'GRU', country: 'Brazil' },
-  { city: 'Buenos Aires', code: 'EZE', country: 'Argentina' },
-  { city: 'Bogotá', code: 'BOG', country: 'Colombia' },
-  { city: 'Lima', code: 'LIM', country: 'Peru' },
-  { city: 'Santiago', code: 'SCL', country: 'Chile' },
-]
+const TITLES: string[] = [...ALLOWED_PASSENGER_TITLES]
 const airportToString = (a: Airport) => `${a.city} (${a.code})`
 const DEST_CARDS = [
   { src: destUsaFlight, city: 'USA', code: 'JFK', color: '#0EA5E9' },
@@ -322,15 +187,11 @@ function CityField({ label, value, onChange, icon: Icon, excludeCity = '', error
   // When value is set externally (e.g. swap), sync input
   useEffect(() => { setInput(value) }, [value])
 
-  const q = input.trim().toLowerCase()
+  const q = normalizeAirportQuery(input)
   const hasMin = q.length >= 2
   const offered = excludeCity ? AIRPORTS.filter(a => a.city !== excludeCity) : AIRPORTS
   const filtered = hasMin
-    ? offered.filter(a =>
-      a.city.toLowerCase().includes(q) ||
-      a.code.toLowerCase().includes(q) ||
-      a.country.toLowerCase().includes(q)
-    )
+    ? searchAirports(offered, q)
     : offered.slice(0, 8) // nothing typed yet: show the first airports so the list is discoverable
 
   const isSelected = value && value === input   // user picked from list
@@ -485,22 +346,40 @@ function FloatInput({
 }
 
 /* ─── Select (Light) ─────────────────────────────────────────────── */
-function LightSelect({ options, value, onChange, placeholder }: {
+function LightSelect({
+  options, value, onChange, placeholder, error, required = false, ariaLabel, errorId, selectRef,
+}: {
   options: string[]; value: string; onChange: (v: string) => void; placeholder: string
+  error?: string; required?: boolean; ariaLabel?: string; errorId?: string; selectRef?: React.Ref<HTMLSelectElement>
 }) {
   return (
-    <div className="relative">
-      <select
-        value={value}
-        onChange={e => onChange(e.target.value)}
-        className="w-full appearance-none bg-white border border-gray-200 shadow-sm rounded-xl px-4 py-3.5 text-sm outline-none cursor-pointer transition-all
-          focus:border-orange-500 focus:shadow-[0_0_0_3px_rgba(249,115,22,0.08)]
-          text-gray-900 font-semibold hover:border-gray-300"
-      >
-        <option value="" disabled className="text-gray-400">{placeholder}</option>
-        {options.map(o => <option key={o} value={o}>{o}</option>)}
-      </select>
-      <ChevronDown size={13} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+    <div>
+      <div className="relative">
+        <select
+          ref={selectRef}
+          value={value}
+          required={required}
+          aria-required={required || undefined}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? errorId : undefined}
+          aria-label={ariaLabel || placeholder}
+          onChange={e => onChange(e.target.value)}
+          className={`w-full appearance-none bg-white shadow-sm rounded-xl px-4 py-3.5 text-sm outline-none cursor-pointer transition-all font-semibold ${
+            error
+              ? 'border border-red-500 text-gray-900 focus:border-red-500 focus:shadow-[0_0_0_3px_rgba(239,68,68,0.12)]'
+              : `border border-gray-200 focus:border-orange-500 focus:shadow-[0_0_0_3px_rgba(249,115,22,0.08)] hover:border-gray-300 ${value ? 'text-gray-900' : 'text-gray-400'}`
+          }`}
+        >
+          <option value="" disabled className="text-gray-400">{placeholder}</option>
+          {options.map(o => <option key={o} value={o} className="text-gray-900">{o}</option>)}
+        </select>
+        <ChevronDown size={13} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+      </div>
+      {error && (
+        <p id={errorId} role="alert" className="mt-1 text-xs font-medium text-red-500">
+          {error}
+        </p>
+      )}
     </div>
   )
 }
@@ -674,12 +553,12 @@ function BoardingPass({ route, passengers, step }: { route: RouteData; passenger
             Service Fee{passengers.length > 1 ? ` · ${passengers.length} pax` : ''}
           </p>
           <p className="text-white font-black text-xl">
-            {formatInr(INR_CURRENCY.price * passengers.length)}
+            {formatInr(PRICES.flightPerPassenger * passengers.length)}
           </p>
         </div>
         <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-green-500/10 border border-green-500/20">
           <CheckCircle2 size={12} className="text-green-400" />
-          <span className="text-green-400 text-[11px] font-bold">Embassy Accepted</span>
+          <span className="text-green-400 text-[11px] font-bold">Embassy Ready</span>
         </div>
       </div>
     </motion.div>
@@ -816,8 +695,23 @@ function Step1({ route, setRoute, passengerCount, setPassengerCount, onNext }: {
 function Step2({ passengers, setPassengers, onNext, onBack }: {
   passengers: Passenger[]; setPassengers: (p: Passenger[]) => void; onNext: () => void; onBack: () => void
 }) {
+  const [titleErrors, setTitleErrors] = useState<Record<number, string>>({})
+  const titleRefs = useRef<Record<number, HTMLSelectElement | null>>({})
+
   const update = (i: number, field: keyof Passenger, val: string) => {
     const next = [...passengers]; next[i] = { ...next[i], [field]: val }; setPassengers(next)
+    if (field === 'title') {
+      const err = titleError(val, TITLES)
+      setTitleErrors(prev => {
+        if (!err) {
+          if (!(i in prev)) return prev
+          const copy = { ...prev }
+          delete copy[i]
+          return copy
+        }
+        return { ...prev, [i]: err }
+      })
+    }
   }
 
   return (
@@ -846,7 +740,18 @@ function Step2({ passengers, setPassengers, onNext, onBack }: {
               {i > 0 && (
                 <button
                   type="button"
-                  onClick={() => setPassengers(passengers.filter((_, j) => j !== i))}
+                  onClick={() => {
+                    setPassengers(passengers.filter((_, j) => j !== i))
+                    setTitleErrors(prev => {
+                      const nextErrors: Record<number, string> = {}
+                      Object.entries(prev).forEach(([idxStr, msg]) => {
+                        const idx = Number(idxStr)
+                        if (idx < i) nextErrors[idx] = msg
+                        else if (idx > i) nextErrors[idx - 1] = msg
+                      })
+                      return nextErrors
+                    })
+                  }}
                   className="text-red-400 hover:text-red-600 text-[11px] font-bold transition-colors"
                 >
                   Remove
@@ -860,7 +765,17 @@ function Step2({ passengers, setPassengers, onNext, onBack }: {
               {/* Phones: one field per row (three in a row squeezed the name boxes to a few pixels) */}
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                 <div>
-                  <LightSelect options={TITLES} value={p.title} onChange={v => update(i, 'title', v)} placeholder="Title" />
+                  <LightSelect
+                    options={TITLES}
+                    value={p.title}
+                    onChange={v => update(i, 'title', v)}
+                    placeholder="Title"
+                    required
+                    ariaLabel={`Passenger ${i + 1} Title`}
+                    error={titleErrors[i]}
+                    errorId={`passenger-${i}-title-error`}
+                    selectRef={el => { titleRefs.current[i] = el }}
+                  />
                 </div>
                 <FloatInput label="First Name" value={p.firstName} onChange={v => update(i, 'firstName', v)} icon={User} />
                 <FloatInput label="Last Name" value={p.lastName} onChange={v => update(i, 'lastName', v)} icon={User} />
@@ -894,6 +809,21 @@ function Step2({ passengers, setPassengers, onNext, onBack }: {
           whileHover={{ scale: 1.03, y: -1 }}
           whileTap={{ scale: 0.97 }}
           onClick={() => {
+            const nextTitleErrors: Record<number, string> = {}
+            let firstInvalidTitleIdx = -1
+            for (let i = 0; i < passengers.length; i++) {
+              const tErr = titleError(passengers[i].title, TITLES)
+              if (tErr) {
+                nextTitleErrors[i] = tErr
+                if (firstInvalidTitleIdx === -1) firstInvalidTitleIdx = i
+              }
+            }
+            setTitleErrors(nextTitleErrors)
+            if (firstInvalidTitleIdx !== -1) {
+              toast.error(`Passenger ${firstInvalidTitleIdx + 1}: ${nextTitleErrors[firstInvalidTitleIdx]}`)
+              titleRefs.current[firstInvalidTitleIdx]?.focus()
+              return
+            }
             for (let i = 0; i < passengers.length; i++) {
               const problem = nameError(passengers[i].firstName, 'first name') || nameError(passengers[i].lastName, 'last name')
               if (problem) { toast.error(`Passenger ${i + 1}: ${problem}`); return }
@@ -916,6 +846,7 @@ const STRIPE_PK = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY as string
 
 function Step3({ route, passengers, onBack }: { route: RouteData; passengers: Passenger[]; onBack: () => void }) {
   const [agreed, setAgreed] = useState(false)
+  const [showTermsModal, setShowTermsModal] = useState(false)
   // Flight-only promo codes (codes made for visa or consultation are refused here)
   const [promo, setPromo] = useState<{ code: string; amountPaise: number } | null>(null)
   const [loading, setLoading] = useState(false)
@@ -1206,12 +1137,31 @@ function Step3({ route, passengers, onBack }: { route: RouteData; passengers: Pa
           borderColor: paymentMode === 'stripe' ? '#bfdbfe' : '#fed7aa',
         }}
       >
-        <div className="flex items-center justify-between">
+        {(() => {
+          const { base, gst } = gstBreakdown(payTotal)
+          return (
+            <div className="space-y-1.5 text-xs text-gray-600 pb-3 border-b border-orange-200/70">
+              <div className="flex justify-between items-baseline">
+                <span>
+                  Base price
+                  <span className="text-gray-400 ml-1.5">
+                    ({formatInr(PRICES.flightPerPassenger)} × {passengers.length} passenger{passengers.length > 1 ? 's' : ''})
+                  </span>
+                </span>
+                <span className="font-semibold text-gray-800">{formatInr(base)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>GST (18%)</span>
+                <span className="font-semibold text-gray-800">{formatInr(gst)}</span>
+              </div>
+            </div>
+          )
+        })()}
+        <div className="flex items-center justify-between pt-3">
           <div>
             <p className="text-gray-700 text-sm font-semibold">Total Amount</p>
             <p className="text-gray-400 text-xs mt-0.5">
-              {formatInr(currencyInfo.price)} × {passengers.length} passenger{passengers.length > 1 ? 's' : ''}
-              {' '}({currencyInfo.code})
+              incl. 18% GST ({currencyInfo.code})
             </p>
           </div>
           <div className="text-right">
@@ -1221,15 +1171,6 @@ function Step3({ route, passengers, onBack }: { route: RouteData; passengers: Pa
             </p>
           </div>
         </div>
-        {(() => {
-          const { base, gst } = gstBreakdown(payTotal)
-          return (
-            <div className="mt-3 pt-3 border-t border-orange-200/70 space-y-1 text-xs text-gray-600">
-              <div className="flex justify-between"><span>Base price</span><span className="font-semibold">{formatInr(base)}</span></div>
-              <div className="flex justify-between"><span>GST (18%)</span><span className="font-semibold">{formatInr(gst)}</span></div>
-            </div>
-          )
-        })()}
         <div className="mt-3">
           <PromoCodeBox endpoint={`${API}/flight/validate-coupon`} body={{ passengerCount: passengers.length }} applied={promo} onChange={setPromo} />
         </div>
@@ -1267,7 +1208,13 @@ function Step3({ route, passengers, onBack }: { route: RouteData; passengers: Pa
       </AnimatePresence>
 
       {/* Terms */}
-      <label className="flex items-start gap-3 cursor-pointer mb-6 group" onClick={() => setAgreed(!agreed)}>
+      <label
+        className="flex items-start gap-3 cursor-pointer mb-6 group"
+        onClick={() => {
+          if (agreed) setAgreed(false)
+          else setShowTermsModal(true)
+        }}
+      >
         <div className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 mt-0.5 transition-all duration-200
           ${agreed ? 'bg-orange-500 border-orange-500 shadow-lg shadow-orange-500/30' : 'border-gray-300 bg-white group-hover:border-orange-400'}`}>
           {agreed && <Check size={11} className="text-white" strokeWidth={3} />}
@@ -1279,6 +1226,74 @@ function Step3({ route, passengers, onBack }: { route: RouteData; passengers: Pa
           <span className="text-orange-500 hover:text-orange-600 transition-colors">Privacy Policy</span>
         </span>
       </label>
+
+      {showTermsModal && createPortal(
+        <div
+          className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+          onClick={() => setShowTermsModal(false)}
+        >
+          <div
+            className="relative w-full max-w-lg rounded-3xl bg-white shadow-2xl overflow-hidden flex flex-col max-h-[85vh]"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 bg-[#0A1628] px-6 py-4 text-white">
+              <div className="flex items-center gap-2.5">
+                <Shield className="h-5 w-5 text-orange-400 shrink-0" />
+                <h3 className="text-base font-black">Terms &amp; Conditions &amp; Privacy Policy</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowTermsModal(false)}
+                aria-label="Close terms popup"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="overflow-y-auto px-6 py-5 space-y-3 text-sm text-slate-600 leading-relaxed">
+              <p className="font-semibold text-slate-900">
+                By proceeding with this flight itinerary reservation, you confirm and agree to the following:
+              </p>
+              <ul className="list-disc pl-5 space-y-2 text-[13px]">
+                <li>This service provides a verifiable flight itinerary reservation for visa application purposes — not a paid commercial airline ticket.</li>
+                <li>The service fee is non-refundable once the reservation is processed and delivered, though free detail revisions are available.</li>
+                <li>Your passenger details and email are used solely to issue and deliver your reservation in accordance with our Privacy Policy.</li>
+                <li>Final visa acceptance remains solely at the discretion of the respective embassy or consulate.</li>
+              </ul>
+              <p className="text-xs text-slate-500 pt-1">
+                Read full details:{' '}
+                <a href="/terms" target="_blank" rel="noreferrer" className="font-semibold text-orange-600 underline">Terms &amp; Conditions</a>
+                {' · '}
+                <a href="/privacy" target="_blank" rel="noreferrer" className="font-semibold text-orange-600 underline">Privacy Policy</a>
+                {' · '}
+                <a href="/refund-policy" target="_blank" rel="noreferrer" className="font-semibold text-orange-600 underline">Refund Policy</a>
+              </p>
+            </div>
+
+            <div className="flex items-center justify-end gap-3 border-t border-slate-100 bg-slate-50 px-6 py-4">
+              <button
+                type="button"
+                onClick={() => setShowTermsModal(false)}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-100 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAgreed(true)
+                  setShowTermsModal(false)
+                }}
+                className="rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-black text-white shadow-sm hover:bg-orange-600 transition-colors"
+              >
+                I Have Read &amp; Accept
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
 
       <div className="flex justify-between pt-4 border-t border-gray-100">
         <button
@@ -1500,7 +1515,7 @@ export default function FlightReservationPage() {
                 className="flex flex-wrap gap-2.5 mb-10"
               >
                 {[
-                  { Icon: BadgeCheck, label: 'Embassy Verified', color: '#22C55E', bg: '#f0fdf4', border: '#bbf7d0' },
+                  { Icon: BadgeCheck, label: 'Embassy-Ready Format', color: '#22C55E', bg: '#f0fdf4', border: '#bbf7d0' },
                   { Icon: Mail, label: 'Inbox Delivery', color: '#3B82F6', bg: '#eff6ff', border: '#bfdbfe' },
                 ].map(({ Icon, label, color, bg, border }) => (
                   <motion.div

@@ -11,7 +11,10 @@ const {
   getCases,
   getStatus,
   getDocuments,
+  updateDocumentPreferences,
   uploadDocument,
+  updateDocumentMeta,
+  submitDocuments,
   confirmDocument,
   downloadDocument,
   deleteDocument,
@@ -32,7 +35,10 @@ router.use(protect, authorize(ROLES.CLIENT));
 router.get('/cases', getCases);
 router.get('/status', getStatus);
 router.get('/documents', getDocuments);
+router.put('/documents/preferences', updateDocumentPreferences);
 router.post('/documents', uploadLimiter, uploadDocument);
+router.post('/documents/submit', submitDocuments);
+router.put('/documents/:docId', updateDocumentMeta);
 router.put('/documents/:docId/confirm', confirmDocument);
 router.get('/documents/:docId/download', downloadDocument);
 router.delete('/documents/:docId', deleteDocument);

@@ -167,8 +167,10 @@ export function ReapplyPlanCard({ plan = 'specialist', onPlanChange, initialCoun
         <p className={`mt-2.5 text-[10px] font-black uppercase tracking-[0.14em] ${cfg.accent}`}>{cfg.label}</p>
         <div className="flex items-start justify-between gap-2">
           <div>
-            <p className="text-[30px] font-black leading-none text-slate-900">{formatInr(price)}</p>
-            <p className="mt-0.5 text-[12px] text-slate-500">Upfront · Per person{travellers > 1 ? ` · ${formatInr(price * travellers)} for ${travellers}` : ''}</p>
+            <p className="text-[30px] font-black leading-none text-slate-900">{formatInr(price * travellers)}</p>
+            <p className="mt-0.5 text-[12px] text-slate-500">
+              Upfront · Per person{travellers > 1 ? ` · ${formatInr(price)} × ${travellers}` : ''}
+            </p>
           </div>
           {cbAmount > 0 && (
             <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-green-50 px-2.5 py-1.5 text-[12px] font-bold text-green-800">

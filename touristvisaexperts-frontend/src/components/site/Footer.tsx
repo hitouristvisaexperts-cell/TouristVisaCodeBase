@@ -1,4 +1,5 @@
 import { MapPin } from "lucide-react";
+import { Link } from "react-router";
 import { useNavigation } from "../../context/NavigationContext";
 import { CONTACT } from "../../lib/contact";
 import { SOCIAL_LINKS } from "./SocialIcons";
@@ -8,37 +9,38 @@ const cols = [
   {
     title: "Quick Links",
     items: [
-      { label: "Home", target: "home" },
-      { label: "About Us", target: "about-us" },
-      { label: "Services", target: "services" },
-      { label: "Destinations", target: "all-visas" },
-      { label: "Contact Us", target: "contact" },
+      { label: "Home", target: "home", href: "/" },
+      { label: "About Us", target: "about-us", href: "/about" },
+      { label: "Services", target: "services", href: "/#services" },
+      { label: "Destinations", target: "all-visas", href: "/#destinations" },
+      { label: "Contact Us", target: "contact", href: "/contact" },
     ],
   },
   {
     title: "Visa Services",
     items: [
-      { label: "Tourist Visa", target: "visa-assistance" },
-      { label: "Flight Reservation", target: "flight-reservation" },
-      { label: "Refund & Cancellation Policy", target: "refund-policy" },
-      { label: "Visa Rejected? Rebuild It Right", target: "rejected-visa" },
+      { label: "Tourist Visa", target: "visa-assistance", href: "/visa-assistance" },
+      { label: "Flight Reservation", target: "flight-reservation", href: "/flight-reservation" },
+      { label: "100% Refund Guarantee", target: "refund-guarantee", href: "/refund-guarantee" },
+      { label: "Refund & Cancellation Policy", target: "refund-policy", href: "/refund-policy" },
+      { label: "Visa Rejected? Rebuild It Right", target: "rejected-visa", href: "/rejected-visa" },
     ],
   },
   {
     title: "Top Destinations",
     items: [
-      { label: "Schengen Visa", target: "Schengen", flag: "🇪🇺" },
-      { label: "UK Visa", target: "UK", flag: "🇬🇧" },
-      { label: "France Visa", target: "France", flag: "🇫🇷" },
-      { label: "USA Visa", target: "USA", flag: "🇺🇸" },
-      { label: "Australia Visa", target: "Australia", flag: "🇦🇺" },
-      { label: "Canada Visa", target: "Canada", flag: "🇨🇦" },
+      { label: "Schengen Visa", target: "Schengen", href: "/visa/Schengentouristvisa", flag: "🇪🇺" },
+      { label: "UK Visa", target: "UK", href: "/visa/UKtouristvisa", flag: "🇬🇧" },
+      { label: "France Visa", target: "France", href: "/visa/Francetouristvisa", flag: "🇫🇷" },
+      { label: "USA Visa", target: "USA", href: "/visa/USAtouristvisa", flag: "🇺🇸" },
+      { label: "Australia Visa", target: "Australia", href: "/visa/Australiatouristvisa", flag: "🇦🇺" },
+      { label: "Canada Visa", target: "Canada", href: "/visa/Canadatouristvisa", flag: "🇨🇦" },
     ],
   },
 ];
 
 export const Footer = () => {
-  const { navigateTo, openFlightReservation, openVisaDetails, openVisaAssistance } = useNavigation();
+  const { navigateTo } = useNavigation();
   return (
     <footer className="bg-gradient-navy text-white">
       <div className="container mx-auto px-4 sm:px-6 py-10 sm:py-14">
@@ -76,35 +78,18 @@ export const Footer = () => {
               <ul className="mt-4 space-y-2.5 text-sm text-white/70">
                 {c.items.map((i) => (
                   <li key={i.label}>
-                    {c.title === "Top Destinations" ? (
-                      <button
-                        onClick={() => openVisaDetails(i.target, (i as { flag?: string }).flag ?? "🌍")}
-                        className="transition-colors hover:text-primary text-left"
-                      >
-                        {i.label}
-                      </button>
-                    ) : i.target === "flight-reservation" ? (
-                      <button
-                        onClick={openFlightReservation}
-                        className="transition-colors hover:text-primary text-left"
-                      >
-                        {i.label}
-                      </button>
-                    ) : i.target === "visa-assistance" ? (
-                      <button
-                        onClick={openVisaAssistance}
-                        className="transition-colors hover:text-primary text-left"
-                      >
-                        {i.label}
-                      </button>
-                    ) : (
-                      <button
-                        onClick={() => navigateTo(i.target)}
-                        className="transition-colors hover:text-primary text-left"
-                      >
-                        {i.label}
-                      </button>
-                    )}
+                    <Link
+                      to={i.href}
+                      onClick={(e) => {
+                        if ((i.target === "services" || i.target === "all-visas") && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                          e.preventDefault();
+                          navigateTo(i.target);
+                        }
+                      }}
+                      className="transition-colors hover:text-primary text-left"
+                    >
+                      {i.label}
+                    </Link>
                   </li>
                 ))}
               </ul>

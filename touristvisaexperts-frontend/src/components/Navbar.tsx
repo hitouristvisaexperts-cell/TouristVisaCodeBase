@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import styles from './Navbar.module.css'
 import { useNavigation } from '../context/NavigationContext'
 import { useClientSession } from '../hooks/useClientSession'
@@ -14,11 +15,11 @@ function PlaneIcon() {
 }
 
 const NAV_LINKS = [
-  { label: 'Home',       target: 'home',      hasDropdown: false },
-  { label: 'About Us',   target: 'about-us',  hasDropdown: false },
-  { label: 'Services',   target: 'services',  hasDropdown: false },
-  { label: 'Blog',       target: 'blog',      hasDropdown: false },
-  { label: 'Contact Us', target: 'contact',   hasDropdown: false },
+  { label: 'Home',       target: 'home',      href: '/',          hasDropdown: false },
+  { label: 'About Us',   target: 'about-us',  href: '/about',     hasDropdown: false },
+  { label: 'Services',   target: 'services',  href: '/#services', hasDropdown: false },
+  { label: 'Blog',       target: 'blog',      href: '/blog',      hasDropdown: false },
+  { label: 'Contact Us', target: 'contact',   href: '/contact',   hasDropdown: false },
 ]
 
 export default function Navbar() {
@@ -37,7 +38,7 @@ export default function Navbar() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
-  const { navigateTo, openFlightReservation, openClientPortal, openRejectedVisa } = useNavigation()
+  const { navigateTo, openClientPortal } = useNavigation()
   const { user } = useClientSession()
   // Signed-in clients see their first name; everyone else goes to the portal's login / sign-up page
   const accountLabel = user?.name ? user.name.split(' ')[0] : 'Login / Sign Up'
@@ -51,23 +52,29 @@ export default function Navbar() {
     <nav className={styles.navbar}>
       <div className={styles.inner}>
         {/* Logo */}
-        <button
-          onClick={() => handleNav('home')}
+        <Link
+          to="/"
+          onClick={() => setMenuOpen(false)}
           className={styles.logoLink}
           style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
           aria-label="Go to homepage"
         >
           <img src="/logo.png" alt="Tourist Visa Experts" className={styles.logoImg} />
-        </button>
+        </Link>
 
         {/* Desktop Nav */}
         <ul className={styles.navLinks}>
           {NAV_LINKS.map((link) => (
             <li key={link.label} className={styles.navItem}>
-              <button
-                onClick={() => handleNav(link.target)}
+              <a
+                href={link.href}
+                onClick={(e) => {
+                  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                    e.preventDefault()
+                    handleNav(link.target)
+                  }
+                }}
                 className={styles.navLink}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', font: 'inherit' }}
               >
                 {link.label}
                 {link.hasDropdown && (
@@ -75,7 +82,7 @@ export default function Navbar() {
                     <polyline points="6 9 12 15 18 9" />
                   </svg>
                 )}
-              </button>
+              </a>
             </li>
           ))}
         </ul>
@@ -83,23 +90,23 @@ export default function Navbar() {
         {/* Right Actions */}
         <div className={styles.actions}>
           {/* Rejected Visa CTA */}
-          <button
-            onClick={() => openRejectedVisa()}
+          <Link
+            to="/rejected-visa"
             className={styles.rejectedBtn}
             aria-label="Visa Rejected?"
           >
             Visa Rejected?
-          </button>
+          </Link>
           {/* Flight Ticket CTA — highlighted */}
-          <button
-            onClick={openFlightReservation}
+          <Link
+            to="/flight-reservation"
             className={styles.flightBtn}
             aria-label="Book Flight Ticket"
           >
             <PlaneIcon />
             Flight Ticket
             <span className={styles.flightBadge}>₹999</span>
-          </button>
+          </Link>
           <button className={styles.searchBtn} aria-label="Search the site" title="Search (Ctrl+K)" onClick={() => setSearchOpen(true)}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
               <circle cx="11" cy="11" r="8" />
@@ -137,30 +144,38 @@ export default function Navbar() {
             Search countries, services…
           </button>
           {NAV_LINKS.map((link) => (
-            <button
+            <a
               key={link.label}
-              onClick={() => handleNav(link.target)}
+              href={link.href}
+              onClick={(e) => {
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                  e.preventDefault()
+                  handleNav(link.target)
+                }
+              }}
               className={styles.mobileLink}
-              style={{ background: 'none', border: 'none', cursor: 'pointer', font: 'inherit', textAlign: 'left', width: '100%' }}
+              style={{ textDecoration: 'none', width: '100%' }}
             >
               {link.label}
-            </button>
+            </a>
           ))}
           {/* Mobile Rejected Visa CTA */}
-          <button
-            onClick={() => { openRejectedVisa(); setMenuOpen(false) }}
+          <Link
+            to="/rejected-visa"
+            onClick={() => setMenuOpen(false)}
             className={styles.rejectedBtnMobile}
           >
             Visa Rejected? Rebuild It Right
-          </button>
+          </Link>
           {/* Mobile Flight CTA */}
-          <button
-            onClick={() => { openFlightReservation(); setMenuOpen(false) }}
+          <Link
+            to="/flight-reservation"
+            onClick={() => setMenuOpen(false)}
             className={styles.flightBtnMobile}
           >
             <PlaneIcon />
             Book Flight Ticket — ₹999
-          </button>
+          </Link>
           <button className={styles.accountBtnMobile} onClick={() => { openClientPortal(); setMenuOpen(false) }}>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
               <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" />

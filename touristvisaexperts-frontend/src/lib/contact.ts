@@ -8,4 +8,5 @@ export const CONTACT = {
 export const SOCIAL = {
   instagram: 'https://www.instagram.com/touristvisaexperts',
   facebook: 'https://www.facebook.com/touristvisaexperts3',
+  twitter: 'https://x.com/touristvisaexp',
 }

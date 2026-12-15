@@ -329,6 +329,19 @@ function taskLabel(key) {
   return TASK_LABELS[key] || key.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+const ALLOWED_PASSENGER_TITLES = ['Mr.', 'Mrs.', 'Ms.', 'Dr.'];
+
+function validatePassengerTitles(passengers) {
+  if (!Array.isArray(passengers)) return 'Passenger details are missing.';
+  for (let i = 0; i < passengers.length; i += 1) {
+    const title = passengers[i]?.title;
+    if (typeof title !== 'string' || !ALLOWED_PASSENGER_TITLES.includes(title.trim())) {
+      return `Please select a title for Passenger ${i + 1}.`;
+    }
+  }
+  return null;
+}
+
 module.exports = {
   ROLES,
   CLIENT_STATUSES,
@@ -337,4 +350,6 @@ module.exports = {
   TASK_LABELS,
   NEEDS_ATTENTION_REASONS,
   taskLabel,
+  ALLOWED_PASSENGER_TITLES,
+  validatePassengerTitles,
 };

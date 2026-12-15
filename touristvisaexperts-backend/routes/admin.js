@@ -32,7 +32,7 @@ const {
   listTestimonials, createTestimonial, updateTestimonial, deleteTestimonial,
   reorderTestimonials, importDefaultTestimonials,
 } = require('../controllers/testimonialController');
-const { updateStatus, getDocuments, downloadDocument } = require('../controllers/teamController');
+const { updateStatus, getDocuments, downloadDocument, verifyDocument, requestAdditionalDocument } = require('../controllers/teamController');
 
 // All admin routes require auth + admin role
 router.use(protect, authorize(ROLES.ADMIN));
@@ -61,6 +61,8 @@ router.get('/clients', getClients);
 router.get('/clients/:id', getClient);
 router.get('/clients/:id/documents', getDocuments);
 router.get('/clients/:id/documents/:docId/download', downloadDocument);
+router.put('/clients/:id/documents/:docId/verify', verifyDocument);
+router.post('/clients/:id/documents/request', requestAdditionalDocument);
 router.put('/clients/:id', updateClient);
 router.put('/clients/:id/access', grantAccess);
 router.post(

@@ -1,5 +1,7 @@
 const Client = require('../models/Client');
 const Document = require('../models/Document');
+const Settings = require('../models/Settings');
+const { getDefaultDocumentConfig, sanitizeDocumentConfig, computeDocumentProgress } = require('../utils/documentConfig');
 const Meeting = require('../models/Meeting');
 const Note = require('../models/Note');
 const User = require('../models/User');
@@ -414,11 +416,144 @@ exports.getDocuments = async (req, res) => {
     const client = await Client.findOne({ _id: req.params.id, ...(isPrivileged ? {} : { assignedTo: req.user._id }) });
     if (!client) return res.status(404).json({ success: false, message: 'Client not found' });
 
-    const docs = await Document.find({ client: client._id })
-      .populate('uploadedBy', 'name role')
-      .sort({ createdAt: -1 });
+    const [docs, settingsDoc] = await Promise.all([
+      Document.find({ client: client._id })
+        .populate('uploadedBy', 'name role')
+        .populate('verifiedBy', 'name role')
+        .sort({ createdAt: -1 }),
+      Settings.findOne({ key: 'documentRequirements' }),
+    ]);
 
-    res.json({ success: true, data: docs });
+    let documentConfig = getDefaultDocumentConfig();
+    if (settingsDoc?.value) {
+      try {
+        documentConfig = sanitizeDocumentConfig(JSON.parse(settingsDoc.value));
+      } catch { /* use defaults */ }
+    }
+
+    const clientProfile = {
+      documentVisaType: client.documentVisaType || '',
+      documentProfile: client.documentProfile || {},
+      documentsSubmissionStatus: client.documentsSubmissionStatus || 'draft',
+      documentsSubmittedAt: client.documentsSubmittedAt || null,
+      additionalRequestedDocs: client.additionalRequestedDocs || [],
+    };
+    const progress = computeDocumentProgress(
+      documentConfig,
+      clientProfile.documentVisaType,
+      clientProfile.documentProfile,
+      docs,
+      ''
+    );
+
+    res.json({ success: true, data: docs, documentConfig, clientProfile, progress });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+};
+
+// PUT /api/team/clients/:id/documents/:docId/verify (also mounted for admin)
+exports.verifyDocument = async (req, res) => {
+  try {
+    const isPrivileged = req.user.role === 'admin' || req.user.role === 'manager';
+    const client = await Client.findOne({ _id: req.params.id, ...(isPrivileged ? {} : { assignedTo: req.user._id }) });
+    if (!client) return res.status(404).json({ success: false, message: 'Client not found' });
+
+    const { verificationStatus, rejectionReason = '' } = req.body;
+    const VALID = ['uploaded', 'under_review', 'approved', 'rejected', 'reupload_required'];
+    if (!VALID.includes(verificationStatus)) {
+      return res.status(400).json({ success: false, message: 'Invalid verification status.' });
+    }
+    if (['rejected', 'reupload_required'].includes(verificationStatus) && !String(rejectionReason).trim()) {
+      return res.status(400).json({ success: false, message: 'Please provide a reason when rejecting or requesting re-upload.' });
+    }
+
+    const doc = await Document.findOne({ _id: req.params.docId, client: client._id });
+    if (!doc) return res.status(404).json({ success: false, message: 'Document not found' });
+
+    doc.verificationStatus = verificationStatus;
+    doc.rejectionReason = ['rejected', 'reupload_required'].includes(verificationStatus)
+      ? String(rejectionReason).trim().slice(0, 500)
+      : '';
+    doc.verifiedBy = req.user._id;
+    doc.verifiedAt = new Date();
+    await doc.save();
+
+    const docLabel = doc.customType || doc.originalName;
+    await audit({
+      action: 'DOCUMENT_VERIFIED',
+      performedBy: req.user._id,
+      targetUser: client.user,
+      entity: 'Document',
+      entityId: doc._id,
+      description: `${req.user.name} marked "${docLabel}" as ${verificationStatus}`,
+      req,
+    });
+
+    await logActivity({
+      client: client._id,
+      type: 'status_changed',
+      message: `Document "${docLabel}" marked as ${verificationStatus.replace(/_/g, ' ')}${doc.rejectionReason ? ` — ${doc.rejectionReason}` : ''}.`,
+      actor: req.user._id,
+      actorRole: req.user.role,
+    });
+
+    await notify({
+      recipient: client.user,
+      title: `Document ${verificationStatus === 'approved' ? 'Approved' : verificationStatus === 'under_review' ? 'Under Review' : 'Action Required'}`,
+      message: `"${docLabel}" is now ${verificationStatus.replace(/_/g, ' ')}${doc.rejectionReason ? `: ${doc.rejectionReason}` : '.'}`,
+      type: 'general',
+    });
+
+    res.json({ success: true, data: doc });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+};
+
+// POST /api/team/clients/:id/documents/request (also mounted for admin)
+exports.requestAdditionalDocument = async (req, res) => {
+  try {
+    const isPrivileged = req.user.role === 'admin' || req.user.role === 'manager';
+    const client = await Client.findOne({ _id: req.params.id, ...(isPrivileged ? {} : { assignedTo: req.user._id }) });
+    if (!client) return res.status(404).json({ success: false, message: 'Client not found' });
+
+    const label = String(req.body?.label || '').trim();
+    if (!label) return res.status(400).json({ success: false, message: 'Document name is required.' });
+
+    const sectionId = String(req.body?.sectionId || 'additional_supporting').trim();
+    const note = String(req.body?.note || '').trim().slice(0, 500);
+    const documentId = `req_${Date.now()}`;
+
+    client.additionalRequestedDocs.push({
+      sectionId,
+      documentId,
+      label: label.slice(0, 120),
+      note,
+      requestedBy: req.user._id,
+      requestedAt: new Date(),
+    });
+    client.lastRequestAt = new Date();
+    await client.save();
+
+    await audit({
+      action: 'ADDITIONAL_DOCUMENT_REQUESTED',
+      performedBy: req.user._id,
+      targetUser: client.user,
+      entity: 'Client',
+      entityId: client._id,
+      description: `${req.user.name} requested additional document "${label}"`,
+      req,
+    });
+
+    await notify({
+      recipient: client.user,
+      title: 'Additional Document Requested',
+      message: `Please upload "${label}"${note ? ` — ${note}` : ''} in Upload Documents.`,
+      type: 'general',
+    });
+
+    res.status(201).json({ success: true, data: client.additionalRequestedDocs });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Server error' });
   }

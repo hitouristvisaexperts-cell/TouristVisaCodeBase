@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { Link } from 'react-router'
 import { createPortal } from 'react-dom'
 import { motion, useInView } from 'motion/react'
 import { Highlighter } from '@/components/ui/highlighter'
@@ -295,24 +296,23 @@ function BookingForm({ to, toFlag: _toFlag, initFrom, initFromFlag }: FormProps)
         {/* ── Complete Package Price ── */}
         {(() => {
           const { base, gst, total } = addGst(serviceTotal)
-          const unitWithGst = addGst(unitPrice).total
           return (
             <>
               <div className="rounded-xl px-3 py-2.5 flex items-center justify-between mt-2.5" style={{ background: 'linear-gradient(135deg,#FFF7ED 0%,#FFFBEB 100%)', border: '1.5px solid #FED7AA' }}>
                 <div>
                   <p className="text-[9.5px] font-black uppercase tracking-[0.2em] text-orange-500">Complete Package</p>
-                  <p className="text-[11px] text-slate-500 font-medium">One-time fee · Incl. 18% GST</p>
+                  <p className="text-[11px] text-slate-500 font-medium">One-time fee · + 18% GST</p>
                 </div>
                 <div className="text-right">
-                  <p className="text-[22px] font-black text-slate-900 leading-none">{pricing.formatted(total)}</p>
+                  <p className="text-[22px] font-black text-slate-900 leading-none">{pricing.formatted(base)}</p>
                   {travellers > 1 && (
-                    <p className="text-[10px] text-slate-400 mt-0.5">{pricing.formatted(unitWithGst)} × {travellers}</p>
+                    <p className="text-[10px] text-slate-400 mt-0.5">{pricing.formatted(unitPrice)} × {travellers}</p>
                   )}
                 </div>
               </div>
               <div className="mt-1.5 px-3 flex justify-between text-[10.5px] text-slate-500">
-                <span>Base amount {formatInr(base)}</span>
                 <span>GST (18%) {formatInr(gst)}</span>
+                <span>Total {formatInr(total)}</span>
               </div>
             </>
           )
@@ -391,11 +391,11 @@ function SectionTabNav({
 }
 
 const DEST_OPTIONS = [
-  { name: 'Japan', flag: '🇯🇵', code: 'jp', img: 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?w=800&h=600&q=80&fit=crop', desc: 'Cherry blossoms & culture' },
-  { name: 'France', flag: '🇫🇷', code: 'fr', img: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?w=800&h=600&q=80&fit=crop', desc: 'Art, cuisine & the Eiffel' },
-  { name: 'UAE', flag: '🇦🇪', code: 'ae', img: 'https://images.unsplash.com/photo-1512453979798-5ea266f8880c?w=800&h=600&q=80&fit=crop', desc: 'Luxury & desert adventures' },
-  { name: 'Australia', flag: '🇦🇺', code: 'au', img: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=800&h=600&q=80&fit=crop', desc: 'Outback & ocean wonders' },
-  { name: 'Canada', flag: '🇨🇦', code: 'ca', img: 'https://images.unsplash.com/photo-1517935706615-2717063c2225?w=800&h=600&q=80&fit=crop', desc: 'Rockies & northern lights' },
+  { name: 'Japan', flag: '🇯🇵', code: 'jp', img: '/assets/images/visa/destinations/japan-tourist-visa.webp', desc: 'Cherry blossoms & culture' },
+  { name: 'France', flag: '🇫🇷', code: 'fr', img: '/assets/images/visa/destinations/france-tourist-visa.webp', desc: 'Art, cuisine & the Eiffel' },
+  { name: 'UAE', flag: '🇦🇪', code: 'ae', img: '/assets/images/visa/destinations/uae-tourist-visa.webp', desc: 'Luxury & desert adventures' },
+  { name: 'Australia', flag: '🇦🇺', code: 'au', img: '/assets/images/visa/destinations/australia-tourist-visa.webp', desc: 'Outback & ocean wonders' },
+  { name: 'Canada', flag: '🇨🇦', code: 'ca', img: '/assets/images/visa/destinations/canada-tourist-visa.webp', desc: 'Rockies & northern lights' },
 ]
 
 function DestinationSelector() {
@@ -426,11 +426,10 @@ function DestinationSelector() {
         style={{ scrollbarWidth: 'none' }}
       >
         {DEST_OPTIONS.map(dest => (
-          <button
+          <Link
             key={dest.name}
-            type="button"
-            onClick={() => openVisaDetails(dest.name, dest.flag)}
-            className="relative shrink-0 w-[72%] h-[260px] snap-start overflow-hidden rounded-2xl border border-slate-200 text-left shadow-md"
+            to={`/visa/${dest.name.replace(/\s+/g, '')}touristvisa`}
+            className="relative shrink-0 w-[72%] h-[260px] snap-start overflow-hidden rounded-2xl border border-slate-200 text-left shadow-md block"
             style={{ backgroundImage: `url('${dest.img}')`, backgroundSize: 'cover', backgroundPosition: 'center' }}
           >
             <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
@@ -446,7 +445,7 @@ function DestinationSelector() {
                 <p className="text-white/75 text-xs mt-0.5 truncate">{dest.desc}</p>
               </div>
             </div>
-          </button>
+          </Link>
         ))}
       </div>
 
@@ -508,12 +507,13 @@ function DestinationSelector() {
 
               {/* active badge */}
               {isActive && (
-                <button
-                  onClick={e => { e.stopPropagation(); openVisaDetails(dest.name, dest.flag) }}
+                <Link
+                  to={`/visa/${dest.name.replace(/\s+/g, '')}touristvisa`}
+                  onClick={e => e.stopPropagation()}
                   className="absolute top-4 right-4 bg-orange-500 hover:bg-orange-600 text-white text-[10px] font-black px-2.5 py-1 rounded-full shadow transition-colors"
                 >
                   Apply Now
-                </button>
+                </Link>
               )}
             </div>
           )
@@ -935,23 +935,30 @@ export default function VisaDetails({ from, fromFlag, to, toFlag }: Props) {
                     { Icon: Globe, label: 'Entry Type', value: visaInfo.entries, color: '#22C55E', tip: 'The final entry type is decided solely by the embassy.' },
                     { Icon: Users, label: 'Expert Guidance', value: 'Every Step', color: '#8B5CF6', tip: 'Our experts guide you through every step of your visa application.' },
                   ].map(({ Icon, label, value, color, tip }) => (
-                    <button
+                    <div
                       key={label}
-                      type="button"
-                      onClick={e => {
-                        const r = e.currentTarget.getBoundingClientRect()
-                        setStatTipRect({ left: r.left, top: r.bottom, width: r.width })
-                        setOpenStatTip(t => t === label ? null : label)
-                      }}
-                      className="relative flex items-center gap-2.5 rounded-full border border-slate-200 bg-white px-3.5 py-2.5 shadow-sm text-left w-full hover:border-slate-300 transition-colors"
+                      className="relative flex items-center gap-2.5 rounded-full border border-slate-200 bg-white px-3.5 py-2.5 shadow-sm text-left w-full"
                     >
                       <div className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: `${color}18`, border: `1.5px solid ${color}35` }}>
                         <Icon className="w-4 h-4" style={{ color }} />
                       </div>
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wide leading-tight mb-0.5">{label}</p>
                         <p className="text-[13px] font-black text-slate-900 leading-tight">{value}</p>
                       </div>
+                      <button
+                        type="button"
+                        aria-label={`Info about ${label}`}
+                        onClick={e => {
+                          e.stopPropagation()
+                          const r = e.currentTarget.getBoundingClientRect()
+                          setStatTipRect({ left: r.left - 180, top: r.bottom, width: r.width })
+                          setOpenStatTip(t => t === label ? null : label)
+                        }}
+                        className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"
+                      >
+                        <Info className="w-3.5 h-3.5" />
+                      </button>
                       {openStatTip === label && statTipRect && createPortal(
                         <div
                           className="fixed z-[9999] w-64 rounded-xl bg-slate-900 text-white text-xs leading-relaxed px-3.5 py-3 shadow-2xl"
@@ -965,7 +972,7 @@ export default function VisaDetails({ from, fromFlag, to, toFlag }: Props) {
                         </div>,
                         document.body
                       )}
-                    </button>
+                    </div>
                   ))}
                 </div>
               </ScrollReveal>

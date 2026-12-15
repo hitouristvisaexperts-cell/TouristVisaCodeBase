@@ -1,5 +1,8 @@
 const Settings = require('../models/Settings');
+const Document = require('../models/Document');
+const AuditLog = require('../models/AuditLog');
 const { getPrices, invalidatePrices, sanitizePrices, sanitizeCoupons } = require('../utils/pricing');
+const { getDefaultDocumentConfig, sanitizeDocumentConfig } = require('../utils/documentConfig');
 
 // GET /api/settings/public — no auth, returns Calendly URL + admin WhatsApp
 exports.getPublicSettings = async (req, res) => {
@@ -177,5 +180,67 @@ exports.updateDestinations = async (req, res) => {
     res.json({ success: true, data: items });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Could not save destinations.' });
+  }
+};
+
+// GET /api/settings/document-requirements — authenticated (client, team, manager, admin)
+exports.getDocumentRequirements = async (req, res) => {
+  try {
+    const doc = await Settings.findOne({ key: 'documentRequirements' });
+    let data = getDefaultDocumentConfig();
+    if (doc?.value) {
+      try {
+        data = sanitizeDocumentConfig(JSON.parse(doc.value));
+      } catch { /* use defaults */ }
+    }
+    res.json({ success: true, data });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Could not load document requirements.' });
+  }
+};
+
+// GET /api/settings/document-requirements/usage — admin only
+exports.getDocumentRequirementsUsage = async (req, res) => {
+  try {
+    const rows = await Document.aggregate([
+      { $match: { isPurged: { $ne: true } } },
+      { $group: { _id: { sectionId: '$sectionId', visaType: '$visaType' }, count: { $sum: 1 } } },
+    ]);
+    const usage = {};
+    for (const r of rows) {
+      const sec = r._id?.sectionId || 'legacy';
+      const vt = r._id?.visaType || 'all';
+      usage[`${vt}:${sec}`] = (usage[`${vt}:${sec}`] || 0) + r.count;
+    }
+    res.json({ success: true, data: usage });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Could not check document usage.' });
+  }
+};
+
+// PUT /api/settings/document-requirements — admin only
+exports.updateDocumentRequirements = async (req, res) => {
+  try {
+    const isReset = Boolean(req.body?.reset);
+    const config = isReset ? getDefaultDocumentConfig() : sanitizeDocumentConfig(req.body);
+    config.updatedAt = new Date().toISOString();
+    config.updatedBy = req.user?.name || req.user?.email || 'Admin';
+
+    await Settings.findOneAndUpdate(
+      { key: 'documentRequirements' },
+      { key: 'documentRequirements', value: JSON.stringify(config) },
+      { upsert: true, new: true }
+    );
+
+    await AuditLog.create({
+      action: isReset ? 'RESET_DOCUMENT_REQUIREMENTS' : 'UPDATE_DOCUMENT_REQUIREMENTS',
+      entity: 'Settings',
+      performedBy: req.user._id,
+      details: { updatedBy: config.updatedBy },
+    }).catch(() => {});
+
+    res.json({ success: true, data: config });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Could not save document requirements.' });
   }
 };

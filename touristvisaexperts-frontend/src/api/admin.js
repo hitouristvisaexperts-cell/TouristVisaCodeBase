@@ -7,6 +7,13 @@ export const getClient = (id) => api.get(`/admin/clients/${id}`)
 export const getClientDocuments = (id) => api.get(`/admin/clients/${id}/documents`)
 export const downloadClientDocument = (clientId, docId) =>
   api.get(`/admin/clients/${clientId}/documents/${docId}/download`, { responseType: 'blob' })
+export const verifyClientDocument = (clientId, docId, payload) =>
+  api.put(`/admin/clients/${clientId}/documents/${docId}/verify`, payload)
+export const requestAdditionalClientDocument = (clientId, payload) =>
+  api.post(`/admin/clients/${clientId}/documents/request`, payload)
+export const getDocumentRequirements = () => api.get('/settings/document-requirements')
+export const getDocumentRequirementsUsage = () => api.get('/settings/document-requirements/usage')
+export const updateDocumentRequirements = (data) => api.put('/settings/document-requirements', data)
 export const createClient = (data) => api.post('/admin/clients', data)
 export const updateClient = (id, data) => api.put(`/admin/clients/${id}`, data)
 export const assignClient = (id, assignedTo) =>

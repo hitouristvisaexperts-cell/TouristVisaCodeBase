@@ -1,17 +1,19 @@
 import { useRef, useEffect, useState } from "react";
+import { Link } from "react-router";
 import { Calendar, Clock, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScrollReveal } from "@/components/magicui/scroll-reveal";
 import { useNavigation } from "@/context/NavigationContext";
 import type { ArticleData } from "@/context/NavigationContext";
 import { FALLBACK_ARTICLES } from "@/data/fallbackArticles";
+import { buildSlugMap } from "@/lib/articleSlug";
 
 const API_BASE = import.meta.env.VITE_API_URL || "/api";
 
 export const Blog = () => {
   const [posts, setPosts] = useState<ArticleData[]>([])
   const [loaded, setLoaded] = useState(false)
-  const { openArticle, navigateTo } = useNavigation()
+  const { openArticle } = useNavigation()
 
   useEffect(() => {
     fetch(`${API_BASE}/articles`)
@@ -52,12 +54,14 @@ export const Blog = () => {
               Stay updated with the latest visa news, travel tips and destination guides.
             </p>
             <Button
+              asChild
               variant="navy"
               size="pill"
               className="mt-6"
-              onClick={() => navigateTo('resources')}
             >
-              View All Blogs <ArrowRight className="h-4 w-4" />
+              <Link to="/blog">
+                View All Blogs <ArrowRight className="h-4 w-4" />
+              </Link>
             </Button>
           </div>
           </ScrollReveal>
@@ -75,12 +79,22 @@ export const Blog = () => {
               className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 [&::-webkit-scrollbar]:hidden"
               style={{ scrollbarWidth: "none" }}
             >
-              {posts.map((p, i) => (
-                <article
+              {(() => {
+                const slugMap = buildSlugMap(posts);
+                return posts.map((p, i) => {
+                  const slug = slugMap.getSlug(p);
+                  return (
+                <a
                   key={p._id || i}
+                  href={`/blog/${slug}`}
                   data-card
-                  className="group w-[260px] shrink-0 snap-start cursor-pointer overflow-hidden rounded-2xl border border-border bg-card shadow-card transition-all hover:-translate-y-1 hover:shadow-elevated"
-                  onClick={() => openArticle(p)}
+                  className="group w-[260px] shrink-0 snap-start cursor-pointer overflow-hidden rounded-2xl border border-border bg-card shadow-card transition-all hover:-translate-y-1 hover:shadow-elevated block no-underline text-left"
+                  onClick={(e) => {
+                    if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                      e.preventDefault();
+                      openArticle(p, posts);
+                    }
+                  }}
                 >
                   <div className="h-40 overflow-hidden bg-muted">
                     {p.imageUrl ? (
@@ -124,8 +138,10 @@ export const Blog = () => {
                       )}
                     </div>
                   </div>
-                </article>
-              ))}
+                </a>
+                  );
+                });
+              })()}
             </div>
           </div>
         </div>

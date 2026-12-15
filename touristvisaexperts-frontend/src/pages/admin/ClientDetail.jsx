@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router'
-import { getClient, updateClient, assignClient, updateStatus, getTeam, getClientActivity, grantAccess, getClientDocuments, downloadClientDocument, processRefund } from '../../api/admin'
+import { getClient, updateClient, assignClient, updateStatus, getTeam, getClientActivity, grantAccess, getClientDocuments, downloadClientDocument, verifyClientDocument, requestAdditionalClientDocument, processRefund } from '../../api/admin'
+import { DOC_STATUS_META, computeDocumentProgress, getVisibleSections, docMatchesItem } from '../../lib/documentChecklist'
 import { resolveFlag } from '../../api/team'
 import { PageSpinner } from '../../components/shared/Spinner'
 import StatusBadge from '../../components/shared/StatusBadge'
@@ -33,7 +34,16 @@ export default function AdminClientDetail() {
   const [activity, setActivity] = useState([])
   const [activityLoading, setActivityLoading] = useState(false)
   const [docs, setDocs] = useState([])
+  const [docConfig, setDocConfig] = useState(null)
+  const [docClientProfile, setDocClientProfile] = useState(null)
+  const [docProgress, setDocProgress] = useState(null)
   const [docsLoading, setDocsLoading] = useState(false)
+  const [verifySavingId, setVerifySavingId] = useState(null)
+  const [rejectModal, setRejectModal] = useState(null) // { doc, status: 'rejected' | 'reupload_required' }
+  const [rejectReason, setRejectReason] = useState('')
+  const [requestDocModal, setRequestDocModal] = useState(false)
+  const [requestDocForm, setRequestDocForm] = useState({ label: '', note: '', sectionId: 'additional_supporting' })
+  const [requestDocSaving, setRequestDocSaving] = useState(false)
   const [viewDoc, setViewDoc] = useState(null)
   const [viewDocLoading, setViewDocLoading] = useState(null)
   const [editModal, setEditModal] = useState(false)
@@ -55,7 +65,13 @@ export default function AdminClientDetail() {
   const loadDocs = () => {
     setDocsLoading(true)
     getClientDocuments(id)
-      .then((r) => setDocs(r.data.data || []))
+      .then((r) => {
+        const list = r.data.data || []
+        setDocs(list)
+        setDocConfig(r.data.documentConfig || null)
+        setDocClientProfile(r.data.clientProfile || null)
+        setDocProgress(r.data.progress || null)
+      })
       .catch(() => setDocs([]))
       .finally(() => setDocsLoading(false))
   }
@@ -118,6 +134,48 @@ export default function AdminClientDetail() {
       setClient(c => ({ ...c, flagged: false, flagMessage: '' }))
     } catch { alert('Failed to resolve flag') }
     finally { setResolvingFlag(false) }
+  }
+
+  const handleDownloadAdminDoc = async (doc) => {
+    try {
+      const res = await downloadClientDocument(id, doc._id)
+      const url = URL.createObjectURL(new Blob([res.data], { type: doc.mimeType || 'application/octet-stream' }))
+      const a = document.createElement('a')
+      a.href = url
+      a.download = doc.originalName
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch { /* ignore */ }
+  }
+
+  const handleVerifyDoc = async (doc, verificationStatus, rejectionReason = '') => {
+    setVerifySavingId(doc._id)
+    try {
+      await verifyClientDocument(id, doc._id, { verificationStatus, rejectionReason })
+      setRejectModal(null)
+      setRejectReason('')
+      loadDocs()
+    } catch (err) {
+      alert(err.response?.data?.message || 'Could not update verification status.')
+    } finally {
+      setVerifySavingId(null)
+    }
+  }
+
+  const handleRequestAdditionalDoc = async (e) => {
+    e.preventDefault()
+    if (!requestDocForm.label.trim()) return
+    setRequestDocSaving(true)
+    try {
+      await requestAdditionalClientDocument(id, requestDocForm)
+      setRequestDocModal(false)
+      setRequestDocForm({ label: '', note: '', sectionId: 'additional_supporting' })
+      loadDocs()
+    } catch (err) {
+      alert(err.response?.data?.message || 'Could not request document.')
+    } finally {
+      setRequestDocSaving(false)
+    }
   }
 
   const handleViewDoc = async (doc) => {
@@ -429,99 +487,276 @@ export default function AdminClientDetail() {
       )}
 
       {/* Documents Tab */}
-      {activeTab === 'documents' && (
-        <div style={{ background:'#fff', borderRadius:16, border:'1px solid #f1f5f9', padding:24, boxShadow:'0 1px 4px rgba(0,0,0,0.04)' }}>
-          <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:20, flexWrap:'wrap', gap:12 }}>
-            <div>
-              <h3 style={{ fontSize:15, fontWeight:700, color:'#0f172a', margin:0 }}>Uploaded Documents</h3>
-              <p style={{ fontSize:12.5, color:'#64748b', margin:'3px 0 0' }}>All documents submitted by this client and prepared by staff</p>
-            </div>
-            <span style={{ padding:'3px 12px', borderRadius:99, fontSize:12, fontWeight:700, background:'#eff6ff', color:'#2563eb', border:'1px solid #bfdbfe' }}>
-              {docs.length} Total Document{docs.length === 1 ? '' : 's'}
-            </span>
-          </div>
+      {activeTab === 'documents' && (() => {
+        const visaType = docClientProfile?.documentVisaType || ''
+        const dProfile = docClientProfile?.documentProfile || {}
+        const progress = docProgress || computeDocumentProgress(docConfig, visaType, dProfile, docs, '')
+        const visibleSections = getVisibleSections(docConfig, visaType, dProfile)
 
-          {docsLoading ? (
-            <PageSpinner />
-          ) : docs.length === 0 ? (
-            <div style={{ textAlign:'center', padding:'48px 20px', background:'#f8fafc', borderRadius:14, border:'1px dashed #cbd5e1' }}>
-              <div style={{ fontSize:36, marginBottom:8 }}>📁</div>
-              <p style={{ fontWeight:700, color:'#334155', fontSize:14, margin:0 }}>No documents uploaded yet</p>
-              <p style={{ fontSize:12.5, color:'#94a3b8', margin:'4px 0 0' }}>The client has not uploaded any documents for this application yet.</p>
+        const renderDocRow = (doc) => {
+          const isClientUpload = doc.uploadedByRole === 'client'
+          const isPdf = doc.mimeType?.includes('pdf')
+          const isImage = doc.mimeType?.includes('image')
+          const stMeta = DOC_STATUS_META[doc.verificationStatus || 'uploaded'] || DOC_STATUS_META.uploaded
+          const displayTitle = doc.customType ? `${doc.customType} (${doc.originalName})` : doc.originalName
+          return (
+            <div
+              key={doc._id}
+              style={{
+                background:'#fff', borderRadius:12, border:'1.5px solid #e2e8f0', padding:'14px 16px',
+                display:'flex', alignItems:'center', justifyContent:'space-between', gap:14, flexWrap:'wrap',
+              }}
+            >
+              <div style={{ display:'flex', alignItems:'center', gap:12, minWidth:0, flex:1 }}>
+                <div style={{
+                  width:40, height:40, borderRadius:10, flexShrink:0,
+                  background: isPdf ? '#fef2f2' : isImage ? '#f0fdf4' : '#eff6ff',
+                  color: isPdf ? '#ef4444' : isImage ? '#16a34a' : '#3b82f6',
+                  display:'flex', alignItems:'center', justifyContent:'center',
+                  fontSize:18, border:`1px solid ${isPdf ? '#fecaca' : isImage ? '#bbf7d0' : '#bfdbfe'}`
+                }}>
+                  {isPdf ? '📄' : isImage ? '🖼️' : '📎'}
+                </div>
+                <div style={{ minWidth:0, flex:1 }}>
+                  <div style={{ fontSize:13, fontWeight:700, color:'#0f172a', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
+                    {displayTitle}
+                  </div>
+                  <div style={{ display:'flex', alignItems:'center', gap:8, marginTop:4, flexWrap:'wrap' }}>
+                    <span style={{ padding:'2px 8px', borderRadius:99, fontSize:10.5, fontWeight:700, background:stMeta.bg, color:stMeta.text, border:`1px solid ${stMeta.border}` }}>
+                      {stMeta.label}
+                    </span>
+                    <span style={{ padding:'2px 8px', borderRadius:99, fontSize:10.5, fontWeight:700, background:'#f8fafc', color:'#475569', border:'1px solid #e2e8f0', textTransform:'capitalize' }}>
+                      {(doc.documentType || doc.category || 'Document').replace(/_/g, ' ')}
+                    </span>
+                    {doc.familyMember && (
+                      <span style={{ padding:'2px 8px', borderRadius:99, fontSize:10.5, fontWeight:700, background:'#faf5ff', color:'#7c3aed', border:'1px solid #ddd6fe' }}>
+                        👤 {doc.familyMember}
+                      </span>
+                    )}
+                    <span style={{ fontSize:11, color: isClientUpload ? '#16a34a' : '#2563eb', fontWeight:600 }}>
+                      {isClientUpload ? 'Client' : 'Team'}
+                    </span>
+                    <span style={{ fontSize:11, color:'#94a3b8' }}>
+                      · {new Date(doc.createdAt).toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' })}
+                    </span>
+                  </div>
+                  {doc.rejectionReason && (
+                    <div style={{ marginTop:6, fontSize:11.5, color:'#b91c1c', background:'#fef2f2', padding:'4px 8px', borderRadius:6 }}>
+                      <strong>Reason:</strong> {doc.rejectionReason}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div style={{ display:'flex', alignItems:'center', gap:6, flexWrap:'wrap' }}>
+                <button
+                  onClick={() => handleViewDoc(doc)}
+                  disabled={viewDocLoading === doc._id}
+                  style={{ fontSize:11.5, fontWeight:700, padding:'6px 10px', borderRadius:8, background:'#f8fafc', border:'1px solid #cbd5e1', cursor:'pointer' }}
+                >
+                  {viewDocLoading === doc._id ? '…' : '👁 View'}
+                </button>
+                <button
+                  onClick={() => handleDownloadAdminDoc(doc)}
+                  style={{ fontSize:11.5, fontWeight:700, padding:'6px 10px', borderRadius:8, background:'#f8fafc', border:'1px solid #cbd5e1', cursor:'pointer' }}
+                >
+                  ↓ Download
+                </button>
+                {isClientUpload && (
+                  <>
+                    <button
+                      disabled={verifySavingId === doc._id}
+                      onClick={() => handleVerifyDoc(doc, 'under_review')}
+                      style={{ fontSize:11.5, fontWeight:700, padding:'6px 10px', borderRadius:8, background:'#fef3c7', color:'#b45309', border:'1px solid #fde68a', cursor:'pointer' }}
+                    >
+                      Review
+                    </button>
+                    <button
+                      disabled={verifySavingId === doc._id}
+                      onClick={() => handleVerifyDoc(doc, 'approved')}
+                      style={{ fontSize:11.5, fontWeight:700, padding:'6px 10px', borderRadius:8, background:'#dcfce7', color:'#15803d', border:'1px solid #bbf7d0', cursor:'pointer' }}
+                    >
+                      ✓ Approve
+                    </button>
+                    <button
+                      disabled={verifySavingId === doc._id}
+                      onClick={() => { setRejectModal({ doc, status: 'reupload_required' }); setRejectReason(doc.rejectionReason || '') }}
+                      style={{ fontSize:11.5, fontWeight:700, padding:'6px 10px', borderRadius:8, background:'#ffedd5', color:'#c2410c', border:'1px solid #fed7aa', cursor:'pointer' }}
+                    >
+                      Re-upload
+                    </button>
+                    <button
+                      disabled={verifySavingId === doc._id}
+                      onClick={() => { setRejectModal({ doc, status: 'rejected' }); setRejectReason(doc.rejectionReason || '') }}
+                      style={{ fontSize:11.5, fontWeight:700, padding:'6px 10px', borderRadius:8, background:'#fee2e2', color:'#b91c1c', border:'1px solid #fecaca', cursor:'pointer' }}
+                    >
+                      ✗ Reject
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
-          ) : (
-            <div style={{ display:'flex', flexDirection:'column', gap:12 }}>
-              {docs.map((doc) => {
-                const isClientUpload = doc.uploadedByRole === 'client'
-                const isPdf = doc.mimeType?.includes('pdf')
-                const isImage = doc.mimeType?.includes('image')
-                return (
-                  <div
-                    key={doc._id}
-                    style={{
-                      background:'#fff',
-                      borderRadius:14,
-                      border:'1.5px solid #f1f5f9',
-                      padding:'16px 18px',
-                      display:'flex',
-                      alignItems:'center',
-                      justifyContent:'space-between',
-                      gap:16,
-                      flexWrap:'wrap',
-                      transition:'all 0.15s',
-                      boxShadow:'0 1px 3px rgba(0,0,0,0.03)',
-                    }}
-                  >
-                    <div style={{ display:'flex', alignItems:'center', gap:14, minWidth:0, flex:1 }}>
-                      <div style={{
-                        width:44, height:44, borderRadius:12, flexShrink:0,
-                        background: isPdf ? '#fef2f2' : isImage ? '#f0fdf4' : '#eff6ff',
-                        color: isPdf ? '#ef4444' : isImage ? '#16a34a' : '#3b82f6',
-                        display:'flex', alignItems:'center', justifyContent:'center',
-                        fontSize:20, border:`1px solid ${isPdf ? '#fecaca' : isImage ? '#bbf7d0' : '#bfdbfe'}`
-                      }}>
-                        {isPdf ? '📄' : isImage ? '🖼️' : '📎'}
+          )
+        }
+
+        const groupedIds = new Set()
+        return (
+          <div style={{ background:'#fff', borderRadius:16, border:'1px solid #f1f5f9', padding:24, boxShadow:'0 1px 4px rgba(0,0,0,0.04)' }}>
+            <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:16, flexWrap:'wrap', gap:12 }}>
+              <div>
+                <h3 style={{ fontSize:15, fontWeight:700, color:'#0f172a', margin:0 }}>Document Verification &amp; Checklist</h3>
+                <p style={{ fontSize:12.5, color:'#64748b', margin:'3px 0 0' }}>
+                  Visa Type: <strong>{visaType === 'tourist' ? 'Tourist Visa' : visaType === 'student' ? 'Student Visa' : visaType === 'business' ? 'Business Visa' : 'Not selected yet'}</strong>
+                  {docClientProfile?.documentsSubmissionStatus === 'submitted' ? ' · Submitted by Client' : ' · Draft'}
+                </p>
+              </div>
+              <div style={{ display:'flex', alignItems:'center', gap:8 }}>
+                <button
+                  onClick={() => setRequestDocModal(true)}
+                  style={{ padding:'7px 14px', borderRadius:9, fontSize:12, fontWeight:700, background:'#0f172a', color:'#fff', border:'none', cursor:'pointer' }}
+                >
+                  + Request Additional Document
+                </button>
+                <span style={{ padding:'5px 12px', borderRadius:99, fontSize:12, fontWeight:700, background:'#eff6ff', color:'#2563eb', border:'1px solid #bfdbfe' }}>
+                  {docs.length} File{docs.length === 1 ? '' : 's'}
+                </span>
+              </div>
+            </div>
+
+            {visaType && (
+              <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(220px, 1fr))', gap:12, background:'#f8fafc', border:'1px solid #e2e8f0', borderRadius:12, padding:14, marginBottom:20 }}>
+                <div>
+                  <div style={{ display:'flex', justifyContent:'space-between', fontSize:12, fontWeight:700, color:'#334155', marginBottom:6 }}>
+                    <span>Client Upload Completion</span>
+                    <span style={{ color:'#ea580c' }}>{progress.mandatoryUploaded}/{progress.mandatoryTotal} ({progress.uploadPercent}%)</span>
+                  </div>
+                  <div style={{ height:8, borderRadius:99, background:'#e2e8f0', overflow:'hidden' }}>
+                    <div style={{ height:'100%', width:`${progress.uploadPercent}%`, background:'#f97316' }} />
+                  </div>
+                </div>
+                <div>
+                  <div style={{ display:'flex', justifyContent:'space-between', fontSize:12, fontWeight:700, color:'#334155', marginBottom:6 }}>
+                    <span>Admin Verification Progress</span>
+                    <span style={{ color:'#16a34a' }}>{progress.mandatoryApproved}/{progress.mandatoryTotal} ({progress.verificationPercent}%)</span>
+                  </div>
+                  <div style={{ height:8, borderRadius:99, background:'#e2e8f0', overflow:'hidden' }}>
+                    <div style={{ height:'100%', width:`${progress.verificationPercent}%`, background:'#16a34a' }} />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {docsLoading ? (
+              <PageSpinner />
+            ) : (
+              <div style={{ display:'flex', flexDirection:'column', gap:18 }}>
+                {visibleSections.map((sec) => {
+                  const secDocs = docs.filter((d) => {
+                    if (d.sectionId === sec.id) return true
+                    return sec.documents.some((item) => docMatchesItem(d, item.id))
+                  })
+                  secDocs.forEach((d) => groupedIds.add(d._id))
+                  return (
+                    <div key={sec.id} style={{ border:'1px solid #e2e8f0', borderRadius:14, overflow:'hidden' }}>
+                      <div style={{ background:'#f8fafc', padding:'10px 16px', borderBottom:'1px solid #e2e8f0', display:'flex', justifyContent:'space-between', alignItems:'center' }}>
+                        <span style={{ fontSize:13, fontWeight:800, color:'#0f172a' }}>{sec.name}</span>
+                        <span style={{ fontSize:11.5, fontWeight:700, color:'#64748b' }}>{secDocs.length} uploaded</span>
                       </div>
-                      <div style={{ minWidth:0, flex:1 }}>
-                        <div style={{ fontSize:13.5, fontWeight:700, color:'#0f172a', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
-                          {doc.originalName}
-                        </div>
-                        <div style={{ display:'flex', alignItems:'center', gap:8, marginTop:4, flexWrap:'wrap' }}>
-                          <span style={{ padding:'2px 8px', borderRadius:99, fontSize:10.5, fontWeight:700, background:'#f8fafc', color:'#475569', border:'1px solid #e2e8f0', textTransform:'capitalize' }}>
-                            {doc.category?.replace(/_/g, ' ') || 'Document'}
-                          </span>
-                          {doc.familyMember && (
-                            <span style={{ padding:'2px 8px', borderRadius:99, fontSize:10.5, fontWeight:700, background:'#faf5ff', color:'#7c3aed', border:'1px solid #ddd6fe' }}>
-                              👤 {doc.familyMember}
-                            </span>
-                          )}
-                          <span style={{ fontSize:11.5, color: isClientUpload ? '#16a34a' : '#2563eb', fontWeight:600 }}>
-                            {isClientUpload ? 'Uploaded by Client' : 'Uploaded by Team'}
-                          </span>
-                          <span style={{ fontSize:11, color:'#94a3b8' }}>
-                            · {new Date(doc.createdAt).toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' })}
-                          </span>
-                        </div>
+                      <div style={{ padding:12, display:'flex', flexDirection:'column', gap:10 }}>
+                        {secDocs.length === 0 ? (
+                          <p style={{ fontSize:12, color:'#94a3b8', margin:0 }}>No files uploaded in this section yet.</p>
+                        ) : (
+                          secDocs.map(renderDocRow)
+                        )}
                       </div>
                     </div>
+                  )
+                })}
+
+                {(() => {
+                  const remaining = docs.filter((d) => !groupedIds.has(d._id))
+                  if (remaining.length === 0) return null
+                  return (
+                    <div style={{ border:'1px solid #e2e8f0', borderRadius:14, overflow:'hidden' }}>
+                      <div style={{ background:'#f8fafc', padding:'10px 16px', borderBottom:'1px solid #e2e8f0' }}>
+                        <span style={{ fontSize:13, fontWeight:800, color:'#0f172a' }}>
+                          {visibleSections.length > 0 ? 'Other / Previously Uploaded Documents' : 'All Uploaded Documents'}
+                        </span>
+                      </div>
+                      <div style={{ padding:12, display:'flex', flexDirection:'column', gap:10 }}>
+                        {remaining.map(renderDocRow)}
+                      </div>
+                    </div>
+                  )
+                })()}
+              </div>
+            )}
+
+            {/* Reject / Re-upload Reason Modal */}
+            {rejectModal && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setRejectModal(null)}>
+                <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
+                  <h4 style={{ margin:0, fontSize:15, fontWeight:800, color:'#0f172a' }}>
+                    {rejectModal.status === 'rejected' ? 'Reject Document' : 'Request Re-upload'}
+                  </h4>
+                  <p style={{ fontSize:12.5, color:'#64748b', margin:'6px 0 12px' }}>
+                    Provide a clear reason for <strong>{rejectModal.doc.customType || rejectModal.doc.originalName}</strong>:
+                  </p>
+                  <textarea
+                    rows={3}
+                    value={rejectReason}
+                    onChange={(e) => setRejectReason(e.target.value)}
+                    placeholder="e.g. Document is blurry, expired, or missing stamped pages..."
+                    style={{ width:'100%', borderRadius:10, border:'1px solid #cbd5e1', padding:10, fontSize:13 }}
+                  />
+                  <div style={{ display:'flex', justifyContent:'flex-end', gap:8, marginTop:14 }}>
+                    <button onClick={() => setRejectModal(null)} style={{ padding:'7px 14px', borderRadius:8, border:'1px solid #e2e8f0', background:'#fff', fontSize:12.5, fontWeight:700 }}>Cancel</button>
                     <button
-                      onClick={() => handleViewDoc(doc)}
-                      disabled={viewDocLoading === doc._id}
-                      className="btn-secondary"
-                      style={{
-                        fontSize:12.5, fontWeight:700, display:'flex', alignItems:'center', gap:6, padding:'7px 14px', borderRadius:9,
-                        background:'#f8fafc', border:'1px solid #cbd5e1', cursor:'pointer'
-                      }}
+                      disabled={!rejectReason.trim() || verifySavingId === rejectModal.doc._id}
+                      onClick={() => handleVerifyDoc(rejectModal.doc, rejectModal.status, rejectReason)}
+                      style={{ padding:'7px 14px', borderRadius:8, border:'none', background:'#dc2626', color:'#fff', fontSize:12.5, fontWeight:700 }}
                     >
-                      {viewDocLoading === doc._id ? 'Loading…' : '👁 View'}
+                      Submit
                     </button>
                   </div>
-                )
-              })}
-            </div>
-          )}
-        </div>
-      )}
+                </div>
+              </div>
+            )}
+
+            {/* Request Additional Document Modal */}
+            {requestDocModal && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setRequestDocModal(false)}>
+                <form onSubmit={handleRequestAdditionalDoc} className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
+                  <h4 style={{ margin:0, fontSize:15, fontWeight:800, color:'#0f172a' }}>Request Additional Document</h4>
+                  <div style={{ marginTop:12, display:'flex', flexDirection:'column', gap:10 }}>
+                    <input
+                      required
+                      type="text"
+                      placeholder="Document Name (e.g. Updated Bank Statement)"
+                      value={requestDocForm.label}
+                      onChange={(e) => setRequestDocForm((p) => ({ ...p, label: e.target.value }))}
+                      style={{ width:'100%', borderRadius:10, border:'1px solid #cbd5e1', padding:10, fontSize:13 }}
+                    />
+                    <textarea
+                      rows={3}
+                      placeholder="Optional note / instructions for the client..."
+                      value={requestDocForm.note}
+                      onChange={(e) => setRequestDocForm((p) => ({ ...p, note: e.target.value }))}
+                      style={{ width:'100%', borderRadius:10, border:'1px solid #cbd5e1', padding:10, fontSize:13 }}
+                    />
+                  </div>
+                  <div style={{ display:'flex', justifyContent:'flex-end', gap:8, marginTop:14 }}>
+                    <button type="button" onClick={() => setRequestDocModal(false)} style={{ padding:'7px 14px', borderRadius:8, border:'1px solid #e2e8f0', background:'#fff', fontSize:12.5, fontWeight:700 }}>Cancel</button>
+                    <button type="submit" disabled={requestDocSaving} style={{ padding:'7px 14px', borderRadius:8, border:'none', background:'#0f172a', color:'#fff', fontSize:12.5, fontWeight:700 }}>
+                      {requestDocSaving ? 'Sending…' : 'Send Request'}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            )}
+          </div>
+        )
+      })()}
 
       {/* Activity Timeline */}
       {activeTab === 'activity' && (
@@ -682,88 +917,6 @@ export default function AdminClientDetail() {
                 value={client.updatedAt ? new Date(client.updatedAt).toLocaleString('en-IN', { day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' }) : '—'}
               />
             </div>
-          </div>
-
-          {/* Refund Section & Amount */}
-          <div style={{ background:'#fff', borderRadius:16, border:'1px solid #f1f5f9', padding:24, boxShadow:'0 1px 4px rgba(0,0,0,0.04)' }}>
-            <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:18, flexWrap:'wrap', gap:12 }}>
-              <div>
-                <h3 style={{ fontSize:14, fontWeight:700, color:'#0f172a', margin:0, display:'flex', alignItems:'center', gap:8 }}>
-                  <span>💸</span> Refund Details & Processing
-                </h3>
-                <p style={{ fontSize:12, color:'#64748b', margin:'4px 0 0' }}>Manage and track refunds for this client's payment</p>
-              </div>
-
-              {client.isPurchased && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const remaining = Math.max(0, (client.paidAmount || 0) - (client.refundAmount || 0))
-                    setRefundForm({ amount: remaining > 0 ? remaining : '', reason: '' })
-                    setRefundError('')
-                    setRefundSuccess('')
-                    setRefundModal(true)
-                  }}
-                  disabled={client.paidAmount > 0 && (client.refundAmount || 0) >= client.paidAmount}
-                  style={{
-                    padding:'8px 16px', borderRadius:10, fontSize:13, fontWeight:700, cursor: (client.paidAmount > 0 && (client.refundAmount || 0) >= client.paidAmount) ? 'default' : 'pointer',
-                    background: (client.paidAmount > 0 && (client.refundAmount || 0) >= client.paidAmount) ? '#f1f5f9' : '#fef2f2',
-                    color: (client.paidAmount > 0 && (client.refundAmount || 0) >= client.paidAmount) ? '#94a3b8' : '#dc2626',
-                    border: (client.paidAmount > 0 && (client.refundAmount || 0) >= client.paidAmount) ? '1px solid #e2e8f0' : '1px solid #fecaca',
-                    display:'inline-flex', alignItems:'center', gap:6
-                  }}
-                >
-                  <span>↩</span> Issue / Record Refund
-                </button>
-              )}
-            </div>
-
-            {/* Refund Metric Cards */}
-            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(180px, 1fr))', gap:14, marginBottom:20 }}>
-              <div style={{ background:'#f8fafc', borderRadius:12, border:'1px solid #f1f5f9', padding:'14px 16px' }}>
-                <div style={{ fontSize:11, fontWeight:700, color:'#64748b', textTransform:'uppercase', letterSpacing:'0.05em' }}>Paid Amount</div>
-                <div style={{ fontSize:20, fontWeight:800, color:'#0f172a', marginTop:6 }}>
-                  ₹{(client.paidAmount || 0).toLocaleString('en-IN')}
-                </div>
-              </div>
-              <div style={{ background:'#fef2f2', borderRadius:12, border:'1px solid #fee2e2', padding:'14px 16px' }}>
-                <div style={{ fontSize:11, fontWeight:700, color:'#991b1b', textTransform:'uppercase', letterSpacing:'0.05em' }}>Total Refunded</div>
-                <div style={{ fontSize:20, fontWeight:800, color:'#dc2626', marginTop:6 }}>
-                  ₹{(client.refundAmount || 0).toLocaleString('en-IN')}
-                </div>
-              </div>
-              <div style={{ background:'#f0fdf4', borderRadius:12, border:'1px solid #dcfce7', padding:'14px 16px' }}>
-                <div style={{ fontSize:11, fontWeight:700, color:'#166534', textTransform:'uppercase', letterSpacing:'0.05em' }}>Remaining Balance</div>
-                <div style={{ fontSize:20, fontWeight:800, color:'#16a34a', marginTop:6 }}>
-                  ₹{Math.max(0, (client.paidAmount || 0) - (client.refundAmount || 0)).toLocaleString('en-IN')}
-                </div>
-              </div>
-              <div style={{ background:'#faf5ff', borderRadius:12, border:'1px solid #f3e8ff', padding:'14px 16px' }}>
-                <div style={{ fontSize:11, fontWeight:700, color:'#6b21a8', textTransform:'uppercase', letterSpacing:'0.05em' }}>Refund Status</div>
-                <div style={{ marginTop:6 }}>
-                  <span style={{
-                    fontSize:12, fontWeight:700, padding:'3px 10px', borderRadius:99, textTransform:'uppercase',
-                    background: client.refundStatus === 'full' ? '#fee2e2' : client.refundStatus === 'partial' ? '#fef3c7' : '#f1f5f9',
-                    color: client.refundStatus === 'full' ? '#dc2626' : client.refundStatus === 'partial' ? '#d97706' : '#64748b',
-                    border: client.refundStatus === 'full' ? '1px solid #fca5a5' : client.refundStatus === 'partial' ? '1px solid #fde68a' : '1px solid #e2e8f0',
-                  }}>
-                    {client.refundStatus === 'full' ? 'Full Refund' : client.refundStatus === 'partial' ? 'Partial Refund' : 'None'}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Refund History / Details if refunded */}
-            {client.refundAmount > 0 && (
-              <div style={{ background:'#fafafa', borderRadius:12, border:'1px solid #f1f5f9', padding:'16px 18px', marginTop:14 }}>
-                <div style={{ fontSize:12.5, fontWeight:700, color:'#334155', marginBottom:12 }}>Refund Information</div>
-                <div className="r-grid-2" style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:0 }}>
-                  <InfoRow label="Reason" value={client.refundReason || 'No reason specified'} />
-                  <InfoRow label="Refund Date" value={client.refundedAt ? new Date(client.refundedAt).toLocaleString('en-IN') : '—'} />
-                  <InfoRow label="Refunded By" value={client.refundedBy?.name || client.refundedBy?.email || 'Admin'} />
-                </div>
-              </div>
-            )}
           </div>
         </div>
       )}

@@ -1,8 +1,6 @@
 import { useState, useRef } from 'react'
+import { Link } from 'react-router'
 import { motion, useMotionValue, useTransform } from 'motion/react'
-import { toast } from 'sonner'
-
-import { useNavigation } from '../../context/NavigationContext'
 import {
   Shield, Plane, Headphones, CheckCircle2, ArrowRight,
   Clock, BadgeCheck, Star, FileText, Zap, Users,
@@ -35,6 +33,7 @@ const SERVICES = [
     ],
     stats: [{ val: '1-on-1', label: 'Support' }, { val: 'Dedicated', label: 'Specialist' }, { val: 'Clear', label: 'Guidance' }],
     cta: 'Get Visa Help',
+    href: '/visa-assistance',
   },
   {
     id: 'flight',
@@ -56,6 +55,7 @@ const SERVICES = [
     ],
     stats: [{ val: 'Dummy ', label: 'Flight Ticket' }, { val: 'Flight Reservation', label: 'Assistance' }],
     cta: 'Book Ticket Now',
+    href: '/flight-reservation',
   },
   {
     id: 'consult',
@@ -73,16 +73,16 @@ const SERVICES = [
       { icon: Users, text: '1-on-1 Dedicated Session' },
       { icon: MessageSquare, text: 'Personalised Advice' },
       { icon: Star, text: '15-Minute Deep Dive' },
-      { icon: CheckCircle2, text: '₹999 + GST' },
+      { icon: CheckCircle2, text: '₹999' },
     ],
-    stats: [{ val: '15m', label: 'Session' }, { val: '₹999', label: 'Plus GST' }],
+    stats: [{ val: '15m', label: 'Session' }, { val: '₹999', label: 'Consultation Fee' }],
     cta: 'Book a Session',
+    href: '/consultation',
   },
 ]
 
 /* ── Tilt card ──────────────────────────────────────────────────────── */
 function ServiceCard({ s, index }: { s: typeof SERVICES[0]; index: number }) {
-  const { openVisaAssistance, openConsultation, openFlightReservation } = useNavigation()
   const [hovered, setHovered] = useState(false)
   const cardRef = useRef<HTMLDivElement>(null)
 
@@ -103,13 +103,6 @@ function ServiceCard({ s, index }: { s: typeof SERVICES[0]; index: number }) {
   }
   const handleMouseLeave = () => {
     mouseX.set(0); mouseY.set(0); setHovered(false)
-  }
-
-  const handleCta = () => {
-    if (s.id === 'visa') return openVisaAssistance()
-    if (s.id === 'flight') return openFlightReservation()
-    if (s.id === 'consult') return openConsultation()
-    toast.success(`${s.title} — let's get started!`)
   }
 
   const BadgeIconComp = s.badgeIcon
@@ -260,10 +253,9 @@ function ServiceCard({ s, index }: { s: typeof SERVICES[0]; index: number }) {
         </div>
 
         {/* CTA */}
-        <motion.button
-          onClick={handleCta}
-          whileTap={{ scale: 0.97 }}
-          className="w-full flex items-center justify-center gap-2.5 py-3.5 rounded-2xl text-white font-black text-sm transition-all duration-200 group/btn"
+        <Link
+          to={s.href}
+          className="w-full flex items-center justify-center gap-2.5 py-3.5 rounded-2xl text-white font-black text-sm transition-all duration-200 group/btn active:scale-[0.97]"
           style={{
             background: `linear-gradient(135deg, ${s.color}, ${s.colorDark})`,
             boxShadow: hovered ? `0 12px 32px ${s.color}50` : `0 6px 20px ${s.color}35`,
@@ -271,7 +263,7 @@ function ServiceCard({ s, index }: { s: typeof SERVICES[0]; index: number }) {
         >
           {s.cta}
           <ArrowRight size={15} className="group-hover/btn:translate-x-1 transition-transform duration-200" />
-        </motion.button>
+        </Link>
       </div>
     </motion.div>
   )

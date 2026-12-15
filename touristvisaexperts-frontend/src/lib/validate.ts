@@ -12,6 +12,16 @@ export function nameError(value: string, label = 'name', required = true): strin
   return ''
 }
 
+export const ALLOWED_PASSENGER_TITLES = ['Mr.', 'Mrs.', 'Ms.', 'Dr.'] as const
+
+/** '' when the passenger title is valid, otherwise the error message to show. */
+export function titleError(value: unknown, allowed: readonly string[] = ALLOWED_PASSENGER_TITLES): string {
+  if (typeof value !== 'string') return 'Please select a title.'
+  const v = value.trim()
+  if (!v || !allowed.includes(v)) return 'Please select a title.'
+  return ''
+}
+
 export const isValidEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(value.trim())
 
 /** '' when the number is fine for the chosen dial code, otherwise the message to show.

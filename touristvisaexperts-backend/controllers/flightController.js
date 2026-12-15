@@ -1,6 +1,7 @@
 const FlightReservation = require('../models/FlightReservation');
 const sendEmail = require('../utils/sendEmail');
 const { getPrices, clampApplicants, findCoupon, applyCoupon, withGstPaise, withGstRupees } = require('../utils/pricing');
+const { validatePassengerTitles } = require('../utils/constants');
 const { razorpayClient, isValidSignature, fetchOrder, orderKind, claimPayment, finishPayment, releasePayment } = require('../utils/razorpayHelper');
 
 // ─── Create Razorpay order for a flight reservation ──────────────────────────
@@ -84,6 +85,10 @@ exports.verifyPayment = async (req, res) => {
   const paxList = (Array.isArray(passengers) ? passengers : []).slice(0, paidPassengers || 20);
   if (paidPassengers && paxList.length < 1) {
     return res.status(400).json({ success: false, message: 'Passenger details are missing.' });
+  }
+  const titleValidationError = validatePassengerTitles(paxList);
+  if (titleValidationError) {
+    return res.status(400).json({ success: false, message: titleValidationError });
   }
 
   // 3. Each payment can be used once
