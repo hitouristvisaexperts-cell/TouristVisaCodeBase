@@ -52,7 +52,7 @@ export default function ClientDocuments() {
   const [savingPrefs, setSavingPrefs] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [activeMember, setActiveMember] = useState('')
-  const [openSections, setOpenSections] = useState({ passport_identity: true, financial: true, employment_education: true })
+  const [openSections, setOpenSections] = useState({})
 
   const [uploadingKey, setUploadingKey] = useState(null)
   const [uploadProgress, setUploadProgress] = useState(0)
@@ -116,7 +116,7 @@ export default function ClientDocuments() {
     else if (vt === 'business' && (nextProfile.applicantStatus === 'student' || !nextProfile.applicantStatus)) nextProfile.applicantStatus = 'employee'
     else if (vt === 'tourist' && !nextProfile.applicantStatus) nextProfile.applicantStatus = 'employee'
     setClientProfile((prev) => ({ ...prev, documentVisaType: vt, documentProfile: nextProfile }))
-    setOpenSections((prev) => ({ ...prev, passport_identity: true, financial: true, employment_education: true }))
+    setOpenSections({})
     handleSavePrefs({ documentVisaType: vt, documentProfile: nextProfile })
   }
 
@@ -697,7 +697,7 @@ export default function ClientDocuments() {
       ) : (
         <div className="space-y-4">
           {allOrderedSections.map((section, sIdx) => {
-            const isOpen = openSections[section.id] !== false
+            const isOpen = Boolean(openSections[section.id])
             const visibleSec = visibleSections.find((v) => v.id === section.id)
             const sectionDocs = visibleSec ? visibleSec.documents : []
             const customOtherDocs = myDocs.filter((d) => d.isOtherDocument && d.sectionId === section.id)

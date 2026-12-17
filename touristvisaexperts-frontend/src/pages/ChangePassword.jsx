@@ -16,7 +16,7 @@ export default function ChangePassword() {
   const [form, setForm] = useState({ currentPassword: '', newPassword: '', confirm: '' })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const [showPass, setShowPass] = useState(false)
+  const [showPass, setShowPass] = useState({ currentPassword: false, newPassword: false, confirm: false })
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -29,6 +29,10 @@ export default function ChangePassword() {
       setError('Password must be at least 8 characters.')
       return
     }
+    if (!/(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[^A-Za-z0-9])/.test(form.newPassword)) {
+      setError('Password must include at least one uppercase letter, one lowercase letter, one digit, and one special symbol.')
+      return
+    }
     setLoading(true)
     try {
       await changePassword(form.currentPassword, form.newPassword)
@@ -36,7 +40,7 @@ export default function ChangePassword() {
       if (user) loginUser(localStorage.getItem('fv_token'), { ...user, isFirstLogin: false })
       navigate(ROLE_REDIRECT[user?.role] || '/login')
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to change password.')
+      setError(err.response?.data?.errors?.[0]?.msg || err.response?.data?.message || 'Failed to change password.')
     } finally {
       setLoading(false)
     }
@@ -97,7 +101,7 @@ export default function ChangePassword() {
                 </label>
                 <div style={{ position: 'relative' }}>
                   <input
-                    type={showPass ? 'text' : 'password'}
+                    type={showPass[key] ? 'text' : 'password'}
                     placeholder={placeholder}
                     value={form[key]}
                     onChange={(e) => setForm({ ...form, [key]: e.target.value })}
@@ -110,20 +114,55 @@ export default function ChangePassword() {
                     onFocus={e => { e.target.style.borderColor = '#F97316'; e.target.style.boxShadow = '0 0 0 3px rgba(249,115,22,0.1)' }}
                     onBlur={e => { e.target.style.borderColor = '#e2e8f0'; e.target.style.boxShadow = 'none' }}
                   />
-                  {key === 'confirm' && (
-                    <button type="button" onClick={() => setShowPass(!showPass)} style={{
-                      position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)',
-                      background: 'none', border: 'none', cursor: 'pointer', color: '#94a3b8', padding: 0,
-                    }} tabIndex={-1}>
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        {showPass
-                          ? <><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></>
-                          : <><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></>
-                        }
-                      </svg>
-                    </button>
-                  )}
+                  <button type="button" onClick={() => setShowPass(prev => ({ ...prev, [key]: !prev[key] }))} style={{
+                    position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)',
+                    background: 'none', border: 'none', cursor: 'pointer', color: '#94a3b8', padding: 0,
+                  }} tabIndex={-1}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      {showPass[key]
+                        ? <><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></>
+                        : <><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></>
+                      }
+                    </svg>
+                  </button>
                 </div>
+                {key === 'newPassword' && form.newPassword.length > 0 && !(
+                  form.newPassword.length >= 8 &&
+                  /[A-Z]/.test(form.newPassword) &&
+                  /[a-z]/.test(form.newPassword) &&
+                  /[^A-Za-z0-9]/.test(form.newPassword) &&
+                  /\d/.test(form.newPassword)
+                ) && (
+                  <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 4, paddingLeft: 2 }}>
+                    {[
+                      { label: 'Minimum characters 8', met: form.newPassword.length >= 8 },
+                      { label: 'One uppercase character', met: /[A-Z]/.test(form.newPassword) },
+                      { label: 'One lowercase character', met: /[a-z]/.test(form.newPassword) },
+                      { label: 'One special character', met: /[^A-Za-z0-9]/.test(form.newPassword) },
+                      { label: 'One number', met: /\d/.test(form.newPassword) },
+                    ].map(({ label: ruleLabel, met }) => {
+                      const color = met ? '#16a34a' : '#ef4444'
+                      return (
+                        <div key={ruleLabel} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, color }}>
+                          <span style={{ width: 6, height: 6, borderRadius: '50%', background: color, flexShrink: 0 }} />
+                          <span>{ruleLabel}</span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+                {key === 'confirm' && form.confirm.length > 0 && (
+                  <div style={{
+                    marginTop: 8, display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, paddingLeft: 2,
+                    color: form.confirm === form.newPassword ? '#16a34a' : '#ef4444',
+                  }}>
+                    <span style={{
+                      width: 6, height: 6, borderRadius: '50%', flexShrink: 0,
+                      background: form.confirm === form.newPassword ? '#16a34a' : '#ef4444',
+                    }} />
+                    <span>{form.confirm === form.newPassword ? 'Passwords match' : 'Passwords do not match'}</span>
+                  </div>
+                )}
               </div>
             ))}
 

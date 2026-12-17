@@ -519,7 +519,7 @@ exports.resendRegistrationOtp = async (req, res) => {
 exports.forgotPassword = async (req, res) => {
   try {
     const { email } = req.body;
-    const user = await User.findOne({ email, role: ROLES.CLIENT }).select('+resetPasswordToken +resetPasswordExpire');
+    const user = await User.findOne({ email, isActive: { $ne: false } }).select('+resetPasswordToken +resetPasswordExpire');
 
     // Always return success to prevent email enumeration
     if (!user) {
@@ -561,10 +561,7 @@ exports.forgotPassword = async (req, res) => {
       `,
     });
 
-    // In dev mode only, return the reset URL so it can be tested without SMTP
-    const devData = process.env.NODE_ENV !== 'production' ? { resetUrl } : {};
-
-    res.json({ success: true, message: 'If your email is registered, you will receive a reset link shortly.', ...devData });
+    res.json({ success: true, message: 'If your email is registered, you will receive a reset link shortly.' });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Server error' });
   }

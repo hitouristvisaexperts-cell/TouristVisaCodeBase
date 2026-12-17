@@ -48,8 +48,12 @@ export default function ResetPassword() {
     try {
       const res = await resetPassword(token, form.password)
       setSuccess(true)
-      loginUser(res.data.token, res.data.user)
-      setTimeout(() => navigate('/client/status'), 2000)
+      if (res.data?.token && res.data?.user) {
+        loginUser(res.data.token, res.data.user)
+        setTimeout(() => navigate('/client/status'), 2000)
+      } else {
+        setTimeout(() => navigate('/login'), 2000)
+      }
     } catch (err) {
       setError(err.response?.data?.message || 'Reset link is invalid or has expired.')
     } finally {
@@ -210,7 +214,7 @@ export default function ResetPassword() {
                 Password reset!
               </h2>
               <p style={{ fontSize: 13.5, color: '#64748b', lineHeight: 1.65, marginBottom: 20 }}>
-                Your password has been updated. Redirecting you to your dashboard...
+                Your password has been updated. Redirecting you to sign in...
               </p>
               <div style={{ display: 'flex', justifyContent: 'center', gap: 5 }}>
                 {[0, 1, 2].map(i => (

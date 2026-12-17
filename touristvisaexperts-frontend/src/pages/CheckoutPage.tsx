@@ -57,6 +57,9 @@ export default function CheckoutPage({ visaCountry, fromCountry, initialTravelle
   const { navigateTo } = useNavigation()
   const { user: sessionUser } = useClientSession()
 
+  const selectedCountriesText = Array.from(new Set([fromCountry, visaCountry].filter(Boolean))).join(' and ') || 'the UK and India'
+  const dataProtectionText = `I agree to the Privacy Policy and consent to Tourist Visa Experts processing my personal data (including passport and travel documents) for visa assistance purposes, including where applicable by staff for ${selectedCountriesText} under equivalent data-protection safeguards, and retained as described in the Data Retention Policy.`
+
   const [form, setForm] = useState({ name: '', email: '', phone: '' })
   // Preselect the dial code of the country the client is applying from (they can still change it)
   const [phoneCode, setPhoneCode] = useState(() => dialCodeFor(fromCountry))
@@ -310,7 +313,7 @@ export default function CheckoutPage({ visaCountry, fromCountry, initialTravelle
         name: form.name, email: form.email, phone: fullPhone,
         source: 'checkout',
         dataProtection: dataProtectionAgreed, termsRefund: termsRefundAgreed,
-        consentTextSnapshot: { dataProtection: DATA_PROTECTION_TEXT, termsRefund: TERMS_REFUND_TEXT },
+        consentTextSnapshot: { dataProtection: dataProtectionText, termsRefund: TERMS_REFUND_TEXT },
         documentVersions: { privacyPolicy: 'v1', terms: 'v1', refundPolicy: 'v1' },
       }),
     }).catch(() => {})
@@ -397,6 +400,17 @@ export default function CheckoutPage({ visaCountry, fromCountry, initialTravelle
     }
   }
 
+  /* ── Plan, cashback and the single agreement shown in the payment card ── */
+  const cbPer = !cashbackConfig?.enabled ? 0 : isReapplication
+    ? Number(cashbackConfig.rejectedPerPerson ?? 5000)
+    : Number((cashbackConfig.India || cashbackConfig.Other || { amount: 0 }).amount || 0)
+  const cbTotal = isReapplication ? cbPer * totalApplicants : cbPer
+  const isGuarantee = isReapplication && rejectionTier === 'guarantee'
+  const cardTitle = isGuarantee ? 'Guarantee Re-application' : isReapplication ? 'Specialist Re-application' : 'Complete Package'
+  const cardSub = isGuarantee ? 'Expert support with service-fee protection' : isReapplication ? 'Expert support for your next application' : 'Expert support for your visa application.'
+  const cardHeader = isGuarantee ? 'linear-gradient(135deg, #16A34A 0%, #15803D 100%)' : 'linear-gradient(135deg, #F97316 0%, #EA6D0D 100%)'
+  const { base: payBase, gst: payGst } = gstBreakdown(finalAmount)
+
   /* ── Success screen ── */
   if (success) {
     return (
@@ -466,17 +480,6 @@ export default function CheckoutPage({ visaCountry, fromCountry, initialTravelle
     && previouslyRejected !== null
     && (previouslyRejected === false || rejectionTier !== null)
     && (!isSchengen || schengenPref[0])
-
-  /* ── Plan, cashback and the single agreement shown in the payment card ── */
-  const cbPer = !cashbackConfig?.enabled ? 0 : isReapplication
-    ? Number(cashbackConfig.rejectedPerPerson ?? 5000)
-    : Number((cashbackConfig.India || cashbackConfig.Other || { amount: 0 }).amount || 0)
-  const cbTotal = isReapplication ? cbPer * totalApplicants : cbPer
-  const isGuarantee = isReapplication && rejectionTier === 'guarantee'
-  const cardTitle = isGuarantee ? 'Guarantee Re-application' : isReapplication ? 'Specialist Re-application' : 'Complete Package'
-  const cardSub = isGuarantee ? 'Expert support with service-fee protection' : isReapplication ? 'Expert support for your next application' : 'Expert support for your visa application.'
-  const cardHeader = isGuarantee ? 'linear-gradient(135deg, #16A34A 0%, #15803D 100%)' : 'linear-gradient(135deg, #F97316 0%, #EA6D0D 100%)'
-  const { base: payBase, gst: payGst } = gstBreakdown(finalAmount)
 
   /* ── Main checkout ── */
   return (
@@ -586,7 +589,7 @@ export default function CheckoutPage({ visaCountry, fromCountry, initialTravelle
                       <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg border border-blue-200 bg-blue-100"><Shield className="h-3.5 w-3.5 text-blue-600" /></div>
                       <p className="text-[13px] font-black text-[#0A1628]">Data Protection &amp; Processing</p>
                     </div>
-                    <p className="text-[12px] leading-relaxed text-slate-500">{DATA_PROTECTION_TEXT}</p>
+                    <p className="text-[12px] leading-relaxed text-slate-500">{dataProtectionText}</p>
                   </div>
                   <div>
                     <div className="mb-1.5 flex items-center gap-2.5">
@@ -1134,10 +1137,10 @@ export default function CheckoutPage({ visaCountry, fromCountry, initialTravelle
             <div className="overflow-y-auto px-6 py-5 space-y-4 text-sm text-slate-600 leading-relaxed">
               {policyModal === 'dataProtection' ? (
                 <>
-                  <p className="font-semibold text-slate-900">{DATA_PROTECTION_TEXT}</p>
+                  <p className="font-semibold text-slate-900">{dataProtectionText}</p>
                   <ul className="list-disc pl-5 space-y-2 text-[13px]">
                     <li>Your personal details, passport copies, and supporting documents are used strictly to prepare and assist with your visa application.</li>
-                    <li>Data may be processed by authorized Tourist Visa Experts specialists in the UK and India under equivalent data-protection safeguards.</li>
+                    <li>Data may be processed by authorized Tourist Visa Experts specialists for {selectedCountriesText} under equivalent data-protection safeguards.</li>
                     <li>Information is retained only as described in our Data Retention Policy and is never sold to third parties.</li>
                   </ul>
                   <p className="text-xs text-slate-500 pt-1">

@@ -59,6 +59,7 @@ export function ReapplyPlanCard({ plan = 'specialist', onPlanChange, initialCoun
   const cfg = PLAN[plan]
   const cashback = useRejectedCashback()
   const [from, setFrom] = useState('India')
+  const [customFrom, setCustomFrom] = useState('')
   const [country, setCountry] = useState(initialCountry === 'Schengen' ? '' : initialCountry)
   const [travellers, setTravellers] = useState(initialTravellers)
   const [open, setOpen] = useState(false)
@@ -83,8 +84,10 @@ export function ReapplyPlanCard({ plan = 'specialist', onPlanChange, initialCoun
   const fromFlag = FROM_OPTIONS.find(o => o.label === from)?.code || 'un'
 
   const proceed = () => {
+    const resolvedFrom = from === 'Other' ? customFrom.trim() : from
+    if (from === 'Other' && !resolvedFrom) { setError('Please enter the country you are applying from.'); return }
     if (!country) { setError('Please choose the country that refused your visa.'); return }
-    openCheckout(country, from, travellers, plan === 'guarantee' ? 'guarantee' : 'standard')
+    openCheckout(country, resolvedFrom, travellers, plan === 'guarantee' ? 'guarantee' : 'standard')
   }
 
   return (
@@ -114,12 +117,21 @@ export function ReapplyPlanCard({ plan = 'specialist', onPlanChange, initialCoun
           {fromOpen && (
             <div className="absolute inset-x-0 top-full z-40 mt-1 rounded-lg border border-slate-200 bg-white py-1 shadow-xl">
               {FROM_OPTIONS.map(o => (
-                <button key={o.label} type="button" onClick={() => { setFrom(o.label); setFromOpen(false) }}
+                <button key={o.label} type="button" onClick={() => { setFrom(o.label); setFromOpen(false); setError('') }}
                   className={`flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm hover:bg-slate-50 ${from === o.label ? 'font-bold text-slate-900' : 'text-slate-700'}`}>
                   <img src={`https://flagcdn.com/w40/${o.code}.png`} alt="" width={20} height={14} className="h-[14px] w-5 rounded-sm object-cover" />{o.label}
                 </button>
               ))}
             </div>
+          )}
+          {from === 'Other' && (
+            <input
+              type="text"
+              value={customFrom}
+              onChange={(e) => { setCustomFrom(e.target.value); setError('') }}
+              placeholder="Enter your country name"
+              className="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-orange-500"
+            />
           )}
         </div>
 

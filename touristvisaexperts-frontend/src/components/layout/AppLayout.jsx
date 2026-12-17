@@ -1,31 +1,33 @@
 import { Outlet, useLocation, useNavigate, Link } from 'react-router'
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
+import { ShieldCheck, FileText, Lock, CalendarClock, Landmark, UserCheck } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useSocket } from '../../context/SocketContext'
 import { ClientCaseProvider, useClientCase } from '../../context/ClientCaseContext'
 import Sidebar from './Sidebar'
 import { getStatus } from '../../api/client'
+import api from '../../api/axios'
 
 const PAGE_MAP = {
-  '/admin/dashboard':      { title: 'Dashboard',       sub: 'Overview of all visa applications' },
-  '/admin/clients':        { title: 'Clients',          sub: 'Manage all client accounts' },
+  '/admin/dashboard': { title: 'Dashboard', sub: 'Overview of all visa applications' },
+  '/admin/clients': { title: 'Clients', sub: 'Manage all client accounts' },
   '/admin/document-requirements': { title: 'Document Requirements', sub: 'Document Management — configure visa document checklists' },
-  '/admin/team':           { title: 'Team Members',     sub: 'Manage your consultant team' },
-  '/admin/faqs':           { title: 'FAQs',             sub: 'Manage frequently asked questions' },
-  '/admin/audit-logs':     { title: 'Audit Logs',       sub: 'System activity and event history' },
-  '/admin/escalations':    { title: 'Needs Attention',  sub: 'Cases flagged for manager review' },
-  '/admin/settings':       { title: 'Settings',         sub: 'System configuration' },
-  '/admin/enquiries':      { title: 'Enquiries',        sub: 'Paid consultations and contact messages' },
-  '/admin/pricing':        { title: 'Pricing & Offers', sub: 'Prices, cashback and coupons' },
-  '/admin/testimonials':   { title: 'Testimonials',     sub: 'Client reviews shown on the website' },
-  '/admin/notifications':  { title: 'Notifications',    sub: 'Your admin notifications' },
-  '/team/clients':         { title: 'My Clients',       sub: 'Clients assigned to you' },
-  '/team/notifications':   { title: 'Notifications',    sub: 'Your team notifications' },
-  '/client/status':        { title: 'My Application',  sub: 'Track your visa application progress' },
-  '/client/documents':     { title: 'Upload Documents', sub: 'Upload and manage your documents' },
-  '/client/meetings':      { title: 'Meetings',         sub: 'Your scheduled consultation calls' },
-  '/client/notifications': { title: 'Notifications',   sub: 'Updates on your application' },
-  '/client/support':       { title: 'Support',          sub: 'Contact our team for help' },
+  '/admin/team': { title: 'Team Members', sub: 'Manage your consultant team' },
+  '/admin/faqs': { title: 'FAQs', sub: 'Manage frequently asked questions' },
+  '/admin/audit-logs': { title: 'Audit Logs', sub: 'System activity and event history' },
+  '/admin/escalations': { title: 'Needs Attention', sub: 'Cases flagged for manager review' },
+  '/admin/settings': { title: 'Settings', sub: 'System configuration' },
+  '/admin/enquiries': { title: 'Enquiries', sub: 'Paid consultations and contact messages' },
+  '/admin/pricing': { title: 'Pricing & Offers', sub: 'Prices, cashback and coupons' },
+  '/admin/testimonials': { title: 'Testimonials', sub: 'Client reviews shown on the website' },
+  '/admin/notifications': { title: 'Notifications', sub: 'Your admin notifications' },
+  '/team/clients': { title: 'My Clients', sub: 'Clients assigned to you' },
+  '/team/notifications': { title: 'Notifications', sub: 'Your team notifications' },
+  '/client/status': { title: 'My Application', sub: 'Track your visa application progress' },
+  '/client/documents': { title: 'Upload Documents', sub: 'Upload and manage your documents' },
+  '/client/meetings': { title: 'Meetings', sub: 'Your scheduled consultation calls' },
+  '/client/notifications': { title: 'Notifications', sub: 'Updates on your application' },
+  '/client/support': { title: 'Support', sub: 'Contact our team for help' },
 }
 
 const ROLE_ACCENT = {
@@ -39,16 +41,16 @@ const MARKETING_URL = import.meta.env.VITE_MARKETING_URL || ''
 
 function UpgradeScreen() {
   return (
-    <div style={{ display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', minHeight:400, padding:'40px 24px', textAlign:'center' }}>
-      <div style={{ width:72, height:72, borderRadius:20, marginBottom:24, background:'linear-gradient(135deg,#fff7ed,#fed7aa)', border:'1.5px solid rgba(249,115,22,0.3)', display:'flex', alignItems:'center', justifyContent:'center', fontSize:32 }}>🔒</div>
-      <h2 style={{ fontSize:22, fontWeight:800, color:'#0f172a', letterSpacing:'-0.03em', margin:'0 0 10px' }}>Full Access Required</h2>
-      <p style={{ fontSize:14, color:'#64748b', lineHeight:1.7, maxWidth:420, margin:'0 0 28px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 400, padding: '40px 24px', textAlign: 'center' }}>
+      <div style={{ width: 72, height: 72, borderRadius: 20, marginBottom: 24, background: 'linear-gradient(135deg,#fff7ed,#fed7aa)', border: '1.5px solid rgba(249,115,22,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 32 }}>🔒</div>
+      <h2 style={{ fontSize: 22, fontWeight: 800, color: '#0f172a', letterSpacing: '-0.03em', margin: '0 0 10px' }}>Full Access Required</h2>
+      <p style={{ fontSize: 14, color: '#64748b', lineHeight: 1.7, maxWidth: 420, margin: '0 0 28px' }}>
         Your account is registered, but you need to complete the purchase to access your visa dashboard and all features.
       </p>
-      <Link to="/" style={{ display:'inline-flex', alignItems:'center', gap:8, background:'linear-gradient(135deg,#F97316,#f85c00)', color:'#fff', textDecoration:'none', fontWeight:700, fontSize:15, padding:'14px 28px', borderRadius:14, boxShadow:'0 4px 16px rgba(249,115,22,0.4)' }}>
+      <Link to="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: 'linear-gradient(135deg,#F97316,#f85c00)', color: '#fff', textDecoration: 'none', fontWeight: 700, fontSize: 15, padding: '14px 28px', borderRadius: 14, boxShadow: '0 4px 16px rgba(249,115,22,0.4)' }}>
         Complete Purchase →
       </Link>
-      <p style={{ fontSize:12, color:'#94a3b8', marginTop:16 }}>
+      <p style={{ fontSize: 12, color: '#94a3b8', marginTop: 16 }}>
         Already paid? Contact us at support and we'll activate your account.
       </p>
     </div>
@@ -111,8 +113,8 @@ function NotificationBell({ accent }) {
       }}
     >
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke={unreadCount > 0 ? accent : '#64748b'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
-        <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+        <path d="M13.73 21a2 2 0 0 1-3.46 0" />
       </svg>
       {unreadCount > 0 && (
         <span style={{
@@ -180,7 +182,38 @@ function AppLayoutInner() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [toast, setToast] = useState(null)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
+  const [termsChecked, setTermsChecked] = useState(false)
+  const [termsAccepted, setTermsAccepted] = useState(true)
+  const [readTerms, setReadTerms] = useState(false)
+  const [readPrivacy, setReadPrivacy] = useState(false)
+  const canCheckTerms = readTerms && readPrivacy
   const userMenuRef = useRef(null)
+
+  useEffect(() => {
+    if (user?.role !== 'client' || user?.isFirstLogin) {
+      setTermsAccepted(true)
+      return
+    }
+    const key = `tve_client_terms_${user._id || user.id || user.email || 'default'}`
+    setTermsAccepted(localStorage.getItem(key) === '1')
+  }, [user?.role, user?.isFirstLogin, user?._id, user?.id, user?.email])
+
+  const handleAcceptTerms = () => {
+    if (!termsChecked) return
+    const key = `tve_client_terms_${user?._id || user?.id || user?.email || 'default'}`
+    localStorage.setItem(key, '1')
+    setTermsAccepted(true)
+    if (user?.email) {
+      api.post('/consent/log', {
+        email: user.email,
+        source: 'portal_registration',
+        dataProtectionAgreed: true,
+        termsRefundAgreed: true,
+        ageConfirmed: true,
+        documentVersions: { privacyPolicy: 'v1', terms: 'v1' },
+      }).catch(() => { })
+    }
+  }
 
   useEffect(() => {
     if (!userMenuOpen) return
@@ -293,9 +326,9 @@ function AppLayoutInner() {
             }}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-              <line x1="3" y1="6" x2="21" y2="6"/>
-              <line x1="3" y1="12" x2="21" y2="12"/>
-              <line x1="3" y1="18" x2="21" y2="18"/>
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
             </svg>
           </button>
 
@@ -386,7 +419,7 @@ function AppLayoutInner() {
                     onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
                   >
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                      <circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+                      <circle cx="12" cy="12" r="10" /><line x1="2" y1="12" x2="22" y2="12" /><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
                     </svg>
                     Visit Website
                   </Link>
@@ -403,7 +436,7 @@ function AppLayoutInner() {
                     onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
                   >
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>
+                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" />
                     </svg>
                     Sign out
                   </button>
@@ -420,6 +453,126 @@ function AppLayoutInner() {
           </div>
         </main>
       </div>
+
+      {/* First-time client Terms of Service & Privacy Policy modal */}
+      {user?.role === 'client' && !user?.isFirstLogin && !termsAccepted && (
+        <div
+          style={{
+            position: 'fixed', inset: 0, zIndex: 1000,
+            background: 'rgba(15, 23, 42, 0.72)', backdropFilter: 'blur(4px)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
+          }}
+        >
+          <div
+            style={{
+              width: '100%', maxWidth: 680, maxHeight: '90vh', overflowY: 'auto', background: '#fff',
+              borderRadius: 20, border: '1px solid #e2e8f0',
+              boxShadow: '0 24px 60px rgba(15,23,42,0.35)',
+            }}
+          >
+            <div style={{ padding: '20px 24px', borderBottom: '1px solid #f1f5f9', background: '#f8fafc' }}>
+              <p style={{ margin: 0, fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#f97316' }}>
+                Welcome to Tourist Visa Experts
+              </p>
+              <h2 style={{ margin: '4px 0 0', fontSize: 19, fontWeight: 800, color: '#0f172a' }}>
+                Terms of Service &amp; Privacy Policy
+              </h2>
+              <p style={{ margin: '4px 0 0', fontSize: 12.5, color: '#64748b' }}>
+                Your privacy and document security matter to us.
+              </p>
+            </div>
+
+            <div style={{ padding: '20px 24px', fontSize: 13.5, lineHeight: 1.6, color: '#475569' }}>
+              {/* <p style={{ margin: '0 0 12px' }}>
+                Before accessing your Client Dashboard, please review our{' '}
+                <a href="/terms" target="_blank" rel="noreferrer" style={{ color: '#f97316', fontWeight: 700, textDecoration: 'underline' }}>
+                  Terms of Service
+                </a>{' '}
+                and{' '}
+                <a href="/privacy" target="_blank" rel="noreferrer" style={{ color: '#f97316', fontWeight: 700, textDecoration: 'underline' }}>
+                  Privacy Policy
+                </a>.
+              </p> */}
+              <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 12, padding: '12px 14px', fontSize: 12.5, color: '#334155', marginBottom: 16 }}>
+                Your personal information and visa documents are handled in accordance with our privacy, security and data retention policies.
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 mb-5">
+                {[
+                  { Icon: ShieldCheck, title: 'Data Protection', desc: 'Your personal information and documents are protected against unauthorised access.' },
+                  { Icon: FileText, title: 'Purpose Limitation', desc: 'Documents are used only for visa application assistance and related authorised services.' },
+                  { Icon: Lock, title: 'Restricted Access', desc: 'Documents are accessible only to authorised personnel and permitted recipients.' },
+                  { Icon: CalendarClock, title: '30-Day Data Retention', desc: 'Visa documents are scheduled for deletion 30 days after case closure, subject to legal retention requirements.' },
+                  { Icon: Landmark, title: 'Independent Visa Assistance', desc: 'Final visa decisions are made by the relevant government authorities.' },
+                  { Icon: UserCheck, title: 'Your Privacy Rights', desc: 'You may request access, correction or deletion of your personal data, subject to applicable law.' },
+                ].map(({ Icon, title, desc }) => (
+                  <div key={title} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 12, padding: 14 }}>
+                    <div style={{ width: 28, height: 28, borderRadius: 8, background: '#fff7ed', border: '1px solid #fed7aa', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
+                      <Icon size={15} color="#f97316" />
+                    </div>
+                    <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: '#0f172a' }}>{title}</p>
+                    <p style={{ margin: '4px 0 0', fontSize: 11.5, lineHeight: 1.5, color: '#475569' }}>{desc}</p>
+                  </div>
+                ))}
+              </div>
+              <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: canCheckTerms ? 'pointer' : 'not-allowed', fontSize: 13, fontWeight: 600, color: canCheckTerms ? '#0f172a' : '#94a3b8' }}>
+                <input
+                  type="checkbox"
+                  checked={termsChecked}
+                  disabled={!canCheckTerms}
+                  onChange={(e) => {
+                    if (!canCheckTerms) return
+                    setTermsChecked(e.target.checked)
+                  }}
+                  style={{ marginTop: 3, width: 16, height: 16, accentColor: '#f97316', flexShrink: 0, cursor: canCheckTerms ? 'pointer' : 'not-allowed' }}
+                />
+                <span>
+                  I agree to the{' '}
+                  <a
+                    href="/terms"
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => setReadTerms(true)}
+                    style={{ color: '#f97316', textDecoration: 'underline' }}
+                  >
+                    Terms of Service
+                  </a>{' '}
+                  and acknowledge that I have read the{' '}
+                  <a
+                    href="/privacy"
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => setReadPrivacy(true)}
+                    style={{ color: '#f97316', textDecoration: 'underline' }}
+                  >
+                    Privacy Policy
+                  </a>.
+                </span>
+              </label>
+              {!canCheckTerms && (
+                <p style={{ margin: '8px 0 0 26px', fontSize: 11.5, color: '#ea580c', fontWeight: 600 }}>
+                  Please open and read both Terms of Service {readTerms ? '✓' : ''} and Privacy Policy {readPrivacy ? '✓' : ''} to enable the checkbox.
+                </p>
+              )}
+            </div>
+
+            <div style={{ padding: '14px 24px 20px', display: 'flex', justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                disabled={!termsChecked}
+                onClick={handleAcceptTerms}
+                style={{
+                  padding: '10px 22px', borderRadius: 10, border: 'none',
+                  background: termsChecked ? 'linear-gradient(135deg, #F97316, #EA580C)' : '#fdba74',
+                  color: '#fff', fontSize: 13.5, fontWeight: 700,
+                  cursor: termsChecked ? 'pointer' : 'not-allowed',
+                }}
+              >
+                Accept &amp; Continue
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <style>{`
         @media (max-width: 768px) {

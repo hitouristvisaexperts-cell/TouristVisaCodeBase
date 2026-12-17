@@ -7,16 +7,14 @@ export default function ForgotPassword() {
   const [loading, setLoading] = useState(false)
   const [sent, setSent] = useState(false)
   const [error, setError] = useState('')
-  const [devLink, setDevLink] = useState('')
 
   const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
     setLoading(true)
     try {
-      const res = await forgotPassword(email)
+      await forgotPassword(email)
       setSent(true)
-      if (res.data.resetUrl) setDevLink(res.data.resetUrl)
     } catch (err) {
       setError(err.response?.data?.message || 'Something went wrong. Please try again.')
     } finally {
@@ -129,20 +127,8 @@ export default function ForgotPassword() {
                 We've sent a password reset link to <strong style={{ color: '#0A1628' }}>{email}</strong>. The link will expire in 1 hour.
               </p>
 
-              {devLink && (
-                <div style={{
-                  background: '#fffbeb', borderRadius: 12, padding: '14px 16px',
-                  border: '1px solid #fde68a', marginBottom: 16,
-                }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#d97706', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6 }}>
-                    Dev Mode — Reset Link
-                  </div>
-                  <a href={devLink} style={{ fontSize: 12, color: '#F97316', wordBreak: 'break-all', lineHeight: 1.5 }}>{devLink}</a>
-                </div>
-              )}
-
               <button
-                onClick={() => { setSent(false); setEmail(''); setDevLink('') }}
+                onClick={() => { setSent(false); setEmail('') }}
                 style={{
                   width: '100%', padding: '12px', borderRadius: 10,
                   border: '1.5px solid rgba(249,115,22,0.2)',
