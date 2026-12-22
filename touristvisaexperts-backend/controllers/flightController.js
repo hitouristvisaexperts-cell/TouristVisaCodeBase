@@ -3,6 +3,7 @@ const sendEmail = require('../utils/sendEmail');
 const { getPrices, clampApplicants, findCoupon, applyCoupon, withGstPaise, withGstRupees } = require('../utils/pricing');
 const { validatePassengerTitles } = require('../utils/constants');
 const { razorpayClient, isValidSignature, fetchOrder, orderKind, claimPayment, finishPayment, releasePayment } = require('../utils/razorpayHelper');
+const { createInvoiceForPayment } = require('./invoiceController');
 
 // ─── Create Razorpay order for a flight reservation ──────────────────────────
 exports.createOrder = async (req, res) => {
@@ -132,10 +133,44 @@ exports.verifyPayment = async (req, res) => {
       }).catch(() => {});
     }
 
+    let invoice = null;
+    try {
+      const billing = req.body.billing && typeof req.body.billing === 'object' ? req.body.billing : {
+        name: paxList[0] ? `${paxList[0].firstName || ''} ${paxList[0].lastName || ''}`.trim() : 'Customer',
+        email: reservation.contactEmail,
+        phone: contactPhone,
+        customerType: req.body.customerType || paxList[0]?.customerType,
+        billingAddress: req.body.billingAddress || paxList[0]?.billingAddress,
+        city: req.body.city || paxList[0]?.city,
+        state: req.body.state || paxList[0]?.state,
+        pinCode: req.body.pinCode || paxList[0]?.pinCode,
+        pan: req.body.pan || paxList[0]?.pan,
+        gstin: req.body.customerGstin || paxList[0]?.gstin,
+      };
+      if (billing.state) {
+        invoice = await createInvoiceForPayment({
+          paymentId: razorpay_payment_id,
+          orderId: razorpay_order_id,
+          paymentMethod: 'Razorpay',
+          paymentStatus: 'paid',
+          serviceKind: 'flight',
+          serviceDescription: 'Flight Itinerary Reservation',
+          serviceDetails: `${from} to ${to} (${paxList.length} passenger${paxList.length > 1 ? 's' : ''})`,
+          totalPaise: order ? order.amount : Math.round(reservation.amount * 100),
+          billing,
+          fallbackEmail: reservation.contactEmail,
+          fallbackPhone: contactPhone,
+        });
+      }
+    } catch (invErr) {
+      console.error('Flight invoice generation skipped:', invErr.message);
+    }
+
     res.json({
       success: true,
       message: 'Reservation confirmed! Check your email — your ticket will arrive in your inbox.',
       data: { id: reservation._id, email: reservation.contactEmail },
+      invoice,
     });
   } catch (err) {
     console.error('Flight verify error:', err.message);

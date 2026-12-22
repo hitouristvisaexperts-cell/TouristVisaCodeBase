@@ -229,6 +229,12 @@ exports.adminLogin = async (req, res) => {
 // The client ID is public (it is in the portal's HTML too), so a default is fine.
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID
   || '903867212122-oijul2g5f3qiki1ffqadprbhi9blt92b.apps.googleusercontent.com';
+const GOOGLE_CLIENT_IDS = Array.from(new Set([
+  GOOGLE_CLIENT_ID,
+  ...(process.env.GOOGLE_CLIENT_IDS ? process.env.GOOGLE_CLIENT_IDS.split(',').map(s => s.trim()).filter(Boolean) : []),
+  '903867212122-oijul2g5f3qiki1ffqadprbhi9blt92b.apps.googleusercontent.com',
+  '255901629118-q32ejsi969n0haqdc2quc0thru3dikce.apps.googleusercontent.com',
+]));
 let googleClient;
 
 // Returns the verified token payload ({ sub, email, email_verified, name, ... }) or throws.
@@ -238,7 +244,7 @@ exports._verifyGoogle = async (credential) => {
     const { OAuth2Client } = require('google-auth-library');
     googleClient = new OAuth2Client(GOOGLE_CLIENT_ID);
   }
-  const ticket = await googleClient.verifyIdToken({ idToken: credential, audience: GOOGLE_CLIENT_ID });
+  const ticket = await googleClient.verifyIdToken({ idToken: credential, audience: GOOGLE_CLIENT_IDS });
   return ticket.getPayload();
 };
 
@@ -253,7 +259,8 @@ exports.googleLogin = async (req, res) => {
     let payload;
     try {
       payload = await exports._verifyGoogle(credential);
-    } catch {
+    } catch (err) {
+      console.error('Google verify error:', err.message);
       return res.status(401).json({ success: false, message: 'Google sign-in failed. Please try again.' });
     }
     if (!payload?.sub || !payload.email || payload.email_verified !== true) {

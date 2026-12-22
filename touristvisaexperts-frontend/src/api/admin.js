@@ -68,3 +68,7 @@ export const importDefaultTestimonials = ()        => api.post('/admin/testimoni
 export const getNotifications = () => api.get('/admin/notifications')
 export const markRead = (id) => api.put(`/admin/notifications/${id}/read`)
 export const markAllRead = () => api.put('/admin/notifications/mark-all-read')
+
+export const getAdminInvoices = (params) => api.get('/admin/invoices', { params })
+export const getAdminInvoice = (id) => api.get(`/admin/invoices/${id}`)
+export const updateInvoiceConfig = (data) => api.put('/settings', { invoiceConfig: JSON.stringify(data) })

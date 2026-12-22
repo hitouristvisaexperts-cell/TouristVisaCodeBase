@@ -4,10 +4,10 @@ import { Footer } from '../components/site/Footer'
 import { useNavigation } from '../context/NavigationContext'
 import { useClientSession } from '../hooks/useClientSession'
 import { CountryCodeSelect, withDialCode } from '../components/site/CountryCodeSelect'
-import { nameError, isValidEmail, phoneError, dialCodeFor, cleanPhone, phoneMaxDigits } from '../lib/validate'
+import { nameError, isValidEmail, phoneError, dialCodeFor, cleanPhone, phoneMaxDigits, INDIAN_STATES, cleanPan, panError, CUSTOMER_TYPES, cleanPinCode, cleanGstin, gstinError } from '../lib/validate'
 import { visaPriceInr, gstBreakdown, addGst, formatInr, PRICES, isReapplicationCountry } from '../lib/pricing'
 import { goToPortal } from '../lib/portal'
-import { downloadPaymentReceiptPdf } from '../lib/receiptPdf'
+import { downloadPaymentReceiptPdf, downloadInvoicePdf, type BackendInvoice } from '../lib/receiptPdf'
 import checkoutBg from '../assets/checkout-bg.jpg'
 import {
   ArrowLeft, CheckCircle2, Info, Shield, Plane,
@@ -60,7 +60,7 @@ export default function CheckoutPage({ visaCountry, fromCountry, initialTravelle
   const selectedCountriesText = Array.from(new Set([fromCountry, visaCountry].filter(Boolean))).join(' and ') || 'the UK and India'
   const dataProtectionText = `I agree to the Privacy Policy and consent to Tourist Visa Experts processing my personal data (including passport and travel documents) for visa assistance purposes, including where applicable by staff for ${selectedCountriesText} under equivalent data-protection safeguards, and retained as described in the Data Retention Policy.`
 
-  const [form, setForm] = useState({ name: '', email: '', phone: '' })
+  const [form, setForm] = useState({ name: '', email: '', phone: '', state: '', pan: '', customerType: 'Individual', billingAddress: '', city: '', pinCode: '', customerGstin: '' })
   // Preselect the dial code of the country the client is applying from (they can still change it)
   const [phoneCode, setPhoneCode] = useState(() => dialCodeFor(fromCountry))
   const fullPhone = withDialCode(phoneCode, form.phone)
@@ -71,6 +71,7 @@ export default function CheckoutPage({ visaCountry, fromCountry, initialTravelle
   useEffect(() => {
     if (!sessionUser) return
     setForm(prev => ({
+      ...prev,
       name: prev.name || sessionUser.name || '',
       email: prev.email || sessionUser.email || '',
       phone: prev.phone || sessionUser.phone || '',
@@ -122,6 +123,8 @@ export default function CheckoutPage({ visaCountry, fromCountry, initialTravelle
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
+  const [issuedInvoice, setIssuedInvoice] = useState<BackendInvoice | null>(null)
+  const [portalAuthUrl, setPortalAuthUrl] = useState('')
   const [paidEmail, setPaidEmail] = useState('')
   const [showImportant, setShowImportant] = useState(false)
   const [dataProtectionAgreed, setDataProtectionAgreed] = useState(false)
@@ -274,16 +277,22 @@ export default function CheckoutPage({ visaCountry, fromCountry, initialTravelle
 
 
   const handleVerifySuccess = async (verifyData: any, API: string) => {
+    if (verifyData.invoice) setIssuedInvoice(verifyData.invoice)
     if (verifyData.exchangeCode) {
-      const exchRes = await fetch(`${API}/payment/exchange-token`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: verifyData.exchangeCode }),
-      })
-      const exchData = await exchRes.json()
-      window.location.href = exchData.success && exchData.token
-        ? `/auth?token=${encodeURIComponent(exchData.token)}`
-        : `/login`
-      return
+      try {
+        const exchRes = await fetch(`${API}/payment/exchange-token`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: verifyData.exchangeCode }),
+        })
+        const exchData = await exchRes.json()
+        setPortalAuthUrl(
+          exchData.success && exchData.token
+            ? `/auth?token=${encodeURIComponent(exchData.token)}`
+            : '/login'
+        )
+      } catch {
+        setPortalAuthUrl('/login')
+      }
     }
     setPaidEmail(form.email); setSuccess(true)
   }
@@ -295,6 +304,9 @@ export default function CheckoutPage({ visaCountry, fromCountry, initialTravelle
     const contactProblem = nameError(form.name, 'full name')
       || (isValidEmail(form.email) ? '' : 'Please enter a valid email address.')
       || phoneError(phoneCode, form.phone, 'phone number')
+      || (!form.state ? 'Please select your state.' : '')
+      || panError(form.pan, form.state !== 'Outside India')
+      || gstinError(form.customerGstin, false)
     if (contactProblem) return setError(contactProblem)
     if (isSchengen && !schengenPref[0]) return setError('Please select at least one Schengen country preference.')
     if (previouslyRejected === null) return setError('Please tell us if your visa was rejected before.')
@@ -320,6 +332,9 @@ export default function CheckoutPage({ visaCountry, fromCountry, initialTravelle
 
     const commonFields = {
       name: form.name, email: form.email, phone: fullPhone,
+      state: form.state, pan: form.pan,
+      customerType: form.customerType, billingAddress: form.billingAddress,
+      city: form.city, pinCode: form.pinCode, customerGstin: form.customerGstin,
       visaType: `${visaCountry} Visa`, destinationCountry: visaCountry,
       previouslyRejected, rejectionTier, numberOfApplicants: totalApplicants,
       familyMembers: familyMembers.filter(m => m.name.trim()),
@@ -411,6 +426,29 @@ export default function CheckoutPage({ visaCountry, fromCountry, initialTravelle
   const cardHeader = isGuarantee ? 'linear-gradient(135deg, #16A34A 0%, #15803D 100%)' : 'linear-gradient(135deg, #F97316 0%, #EA6D0D 100%)'
   const { base: payBase, gst: payGst } = gstBreakdown(finalAmount)
 
+  useEffect(() => {
+    if (!success) return
+    if (issuedInvoice) {
+      downloadInvoicePdf(issuedInvoice)
+      return
+    }
+    downloadPaymentReceiptPdf({
+      customerName: form.name.trim() || 'Customer',
+      customerEmail: paidEmail || form.email.trim(),
+      customerPhone: fullPhone,
+      customerType: form.customerType,
+      customerAddress: form.billingAddress,
+      customerCity: form.city,
+      customerState: form.state,
+      customerPinCode: form.pinCode,
+      customerPan: form.pan,
+      customerGstin: form.customerGstin,
+      service: `${visaCountry} Visa Assistance — ${cardTitle}`,
+      details: `${totalApplicants} applicant${totalApplicants > 1 ? 's' : ''}`,
+      totalPaidInr: finalAmount,
+    })
+  }, [success, issuedInvoice])
+
   /* ── Success screen ── */
   if (success) {
     return (
@@ -449,9 +487,17 @@ export default function CheckoutPage({ visaCountry, fromCountry, initialTravelle
             <div className="flex flex-col gap-3">
               <button
                 type="button"
-                onClick={() => downloadPaymentReceiptPdf({
+                onClick={() => issuedInvoice ? downloadInvoicePdf(issuedInvoice) : downloadPaymentReceiptPdf({
                   customerName: form.name.trim() || 'Customer',
                   customerEmail: paidEmail || form.email.trim(),
+                  customerPhone: fullPhone,
+                  customerType: form.customerType,
+                  customerAddress: form.billingAddress,
+                  customerCity: form.city,
+                  customerState: form.state,
+                  customerPinCode: form.pinCode,
+                  customerPan: form.pan,
+                  customerGstin: form.customerGstin,
                   service: `${visaCountry} Visa Assistance — ${cardTitle}`,
                   details: `${totalApplicants} applicant${totalApplicants > 1 ? 's' : ''}`,
                   totalPaidInr: finalAmount,
@@ -459,10 +505,13 @@ export default function CheckoutPage({ visaCountry, fromCountry, initialTravelle
                 className="w-full py-3 bg-slate-100 hover:bg-slate-200 text-[#0A1628] font-bold text-sm rounded-xl border border-slate-200 transition-all inline-flex items-center justify-center gap-2"
               >
                 <Download className="w-4 h-4 text-orange-500" />
-                Download Receipt (PDF)
+                {issuedInvoice ? `Download GST Invoice (${issuedInvoice.invoiceNumber})` : 'Download Bill / Invoice (PDF)'}
               </button>
               <button
-                onClick={() => goToPortal()}
+                onClick={() => {
+                  if (portalAuthUrl) window.location.href = portalAuthUrl
+                  else goToPortal()
+                }}
                 className="w-full py-3.5 bg-orange-500 hover:bg-orange-600 text-white font-black text-sm rounded-xl transition-all hover:-translate-y-0.5 active:translate-y-0"
                 style={{ boxShadow: '0 8px 24px rgba(249,115,22,0.35)' }}
               >
@@ -475,7 +524,9 @@ export default function CheckoutPage({ visaCountry, fromCountry, initialTravelle
     )
   }
 
+  const panRequired = Boolean(form.state && form.state !== 'Outside India')
   const canPay = form.name.trim() && form.email.trim() && form.phone.trim()
+    && form.state && !panError(form.pan, panRequired)
     && dataProtectionAgreed && termsRefundAgreed
     && previouslyRejected !== null
     && (previouslyRejected === false || rejectionTier !== null)
@@ -662,6 +713,119 @@ export default function CheckoutPage({ visaCountry, fromCountry, initialTravelle
                     onChange={e => set('phone', cleanPhone(phoneCode, e.target.value))}
                     className="co-input flex-1 min-w-0 bg-transparent px-3 py-2.5 text-slate-800 font-semibold placeholder:text-slate-400 placeholder:font-normal focus:outline-none"
                     style={{ fontSize: 16 }}
+                  />
+                </div>
+              </div>
+
+              {/* State & PAN for GST Billing */}
+              <div className="flex flex-col gap-2.5">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                    State <span className="text-orange-500">*</span>
+                  </label>
+                  <select
+                    value={form.state}
+                    required
+                    onChange={e => set('state', e.target.value)}
+                    className="co-input w-full bg-white border-[1.5px] border-slate-300 rounded-lg px-3 py-2.5 text-slate-800 font-semibold focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 transition-all"
+                    style={{ fontSize: 14 }}
+                  >
+                    <option value="">Select state</option>
+                    {INDIAN_STATES.map(s => (
+                      <option key={s.name} value={s.name}>{s.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                    PAN Number {form.state !== 'Outside India' && <span className="text-orange-500">*</span>}
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="ABCDXXXXXX"
+                    maxLength={10}
+                    value={form.pan}
+                    required={form.state !== 'Outside India'}
+                    onChange={e => set('pan', cleanPan(e.target.value))}
+                    className="co-input w-full bg-white border-[1.5px] border-slate-300 rounded-lg px-3.5 py-2.5 text-slate-800 font-semibold uppercase placeholder:text-slate-400 placeholder:font-normal focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 transition-all"
+                    style={{ fontSize: 14 }}
+                  />
+                  {form.pan && panError(form.pan, false) && (
+                    <p className="mt-1 text-[11px] font-semibold text-red-600">{panError(form.pan, false)}</p>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                      Customer Category
+                    </label>
+                    <select
+                      value={form.customerType}
+                      onChange={e => set('customerType', e.target.value)}
+                      className="co-input w-full bg-white border-[1.5px] border-slate-300 rounded-lg px-3 py-2.5 text-slate-800 font-semibold focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 transition-all"
+                      style={{ fontSize: 14 }}
+                    >
+                      {CUSTOMER_TYPES.map(ct => (
+                        <option key={ct} value={ct}>{ct}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                      PIN Code
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="517004"
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={form.pinCode}
+                      onChange={e => set('pinCode', cleanPinCode(e.target.value))}
+                      className="co-input w-full bg-white border-[1.5px] border-slate-300 rounded-lg px-3.5 py-2.5 text-slate-800 font-semibold placeholder:text-slate-400 placeholder:font-normal focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 transition-all"
+                      style={{ fontSize: 14 }}
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                      City
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="City"
+                      value={form.city}
+                      onChange={e => set('city', e.target.value)}
+                      className="co-input w-full bg-white border-[1.5px] border-slate-300 rounded-lg px-3.5 py-2.5 text-slate-800 font-semibold placeholder:text-slate-400 placeholder:font-normal focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 transition-all"
+                      style={{ fontSize: 14 }}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                      Customer GSTIN (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="15-digit GSTIN"
+                      maxLength={15}
+                      value={form.customerGstin}
+                      onChange={e => set('customerGstin', cleanGstin(e.target.value))}
+                      className="co-input w-full bg-white border-[1.5px] border-slate-300 rounded-lg px-3.5 py-2.5 text-slate-800 font-semibold uppercase placeholder:text-slate-400 placeholder:font-normal focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 transition-all"
+                      style={{ fontSize: 14 }}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                    Billing Address
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Street / Door No. / Area"
+                    value={form.billingAddress}
+                    onChange={e => set('billingAddress', e.target.value)}
+                    className="co-input w-full bg-white border-[1.5px] border-slate-300 rounded-lg px-3.5 py-2.5 text-slate-800 font-semibold placeholder:text-slate-400 placeholder:font-normal focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 transition-all"
+                    style={{ fontSize: 14 }}
                   />
                 </div>
               </div>
@@ -1028,6 +1192,21 @@ export default function CheckoutPage({ visaCountry, fromCountry, initialTravelle
                   <>Proceed to Payment · {localPrice(finalAmount)} <ArrowRight className="h-4 w-4" /></>
                 )}
               </button>
+              {!canPay && !loading && (
+                <p className="text-center text-[11.5px] font-semibold text-amber-700">
+                  Required before payment:{' '}
+                  {[
+                    !form.name.trim() && 'Full Name',
+                    !form.email.trim() && 'Email',
+                    !form.phone.trim() && 'Phone Number',
+                    !form.state && 'State',
+                    panError(form.pan, panRequired) && 'Valid PAN (e.g. ABCDXXXXXX)',
+                    isSchengen && !schengenPref[0] && 'Schengen Country Preference',
+                    !dataProtectionAgreed && 'Data Protection Policy',
+                    !termsRefundAgreed && 'Terms & Refund Policy',
+                  ].filter(Boolean).join(', ')}
+                </p>
+              )}
               <p className="flex items-center justify-center gap-1.5 text-[11.5px] text-slate-400">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                 Secure checkout via {isIndia ? 'Razorpay' : 'Stripe'}. Your information is safe with us.

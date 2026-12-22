@@ -8,6 +8,7 @@ const { getPrices, findCoupon, applyCoupon, withGstPaise } = require('../utils/p
 const {
   razorpayClient, isValidSignature, fetchOrder, orderKind, claimPayment, finishPayment, releasePayment, escapeHtml, rupees,
 } = require('../utils/razorpayHelper');
+const { createInvoiceForPayment } = require('./invoiceController');
 
 const clip = (v, n) => String(v ?? '').trim().slice(0, n);
 const isEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v || '').trim());
@@ -139,7 +140,41 @@ exports.verifyConsultation = async (req, res) => {
         ['Destination', lead.country], ['Message', lead.message], ['Amount paid', order ? rupees(order.amount) : '—'], ['Coupon', lead.couponCode], ['Payment ID', razorpay_payment_id]],
     }).catch(() => {});
 
-    res.json({ success: true, message: 'Consultation booked! Check your email for the next steps.' });
+    let invoice = null;
+    try {
+      const billing = req.body.billing && typeof req.body.billing === 'object' ? req.body.billing : {
+        name,
+        email,
+        phone: lead.phone,
+        customerType: req.body.customerType,
+        billingAddress: req.body.billingAddress,
+        city: req.body.city,
+        state: req.body.state,
+        pinCode: req.body.pinCode,
+        pan: req.body.pan,
+        gstin: req.body.customerGstin,
+      };
+      if (billing.state) {
+        invoice = await createInvoiceForPayment({
+          paymentId: razorpay_payment_id,
+          orderId: razorpay_order_id,
+          paymentMethod: 'Razorpay',
+          paymentStatus: 'paid',
+          serviceKind: 'consultation',
+          serviceDescription: '1-on-1 Visa Consultation (30 mins)',
+          serviceDetails: lead.country ? `Destination: ${lead.country}` : '',
+          totalPaise: order ? order.amount : Math.round((lead.amount || 999) * 100),
+          billing,
+          fallbackName: name,
+          fallbackEmail: email,
+          fallbackPhone: lead.phone,
+        });
+      }
+    } catch (invErr) {
+      console.error('Consultation invoice generation skipped:', invErr.message);
+    }
+
+    res.json({ success: true, invoice, message: 'Consultation booked! Check your email for the next steps.' });
   } catch (err) {
     console.error('verifyConsultation error:', err.message);
     await releasePayment(claim.record);

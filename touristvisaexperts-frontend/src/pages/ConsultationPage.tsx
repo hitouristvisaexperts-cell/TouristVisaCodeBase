@@ -4,10 +4,10 @@ import Navbar from '../components/Navbar'
 import { Footer } from '../components/site/Footer'
 import { toast } from 'sonner'
 import { PRICES, formatInr, addGst, gstBreakdown } from '../lib/pricing'
-import { downloadPaymentReceiptPdf } from '../lib/receiptPdf'
+import { downloadPaymentReceiptPdf, downloadInvoicePdf, type BackendInvoice } from '../lib/receiptPdf'
 import { PromoCodeBox } from '../components/site/PromoCodeBox'
 import { CountryCodeSelect, DEFAULT_DIAL_CODE, withDialCode } from '../components/site/CountryCodeSelect'
-import { nameError, isValidEmail, phoneError, cleanPhone } from '../lib/validate'
+import { nameError, isValidEmail, phoneError, cleanPhone, INDIAN_STATES, cleanPan, panError } from '../lib/validate'
 import {
   User, Mail, Phone, MessageSquare, Globe, Send,
   Shield, Clock, ChevronDown,
@@ -43,12 +43,12 @@ const TRUST = [
 type Field = {
   firstName: string; lastName: string; email: string
   mobile: string; whatsapp: string; nationality: string
-  country: string; message: string; promoCode: string
+  country: string; state: string; pan: string; message: string; promoCode: string
 }
 
 const EMPTY: Field = {
   firstName: '', lastName: '', email: '', mobile: '', whatsapp: '',
-  nationality: '', country: '', message: '', promoCode: '',
+  nationality: '', country: '', state: '', pan: '', message: '', promoCode: '',
 }
 
 /* ── Nationality Select (Indian / Other + custom input when Other) ──── */
@@ -312,7 +312,7 @@ export default function ConsultationPage() {
 
   const set = (key: keyof Field) => (raw: string) => {
     // Phone fields keep digits only and stop at the right length for the chosen country code
-    const val = key === 'mobile' ? cleanPhone(mobileCode, raw) : key === 'whatsapp' ? cleanPhone(waCode, raw) : raw
+    const val = key === 'mobile' ? cleanPhone(mobileCode, raw) : key === 'whatsapp' ? cleanPhone(waCode, raw) : key === 'pan' ? cleanPan(raw) : raw
     setForm(f => {
       const updated = { ...f, [key]: val }
       if (key === 'mobile' && waSameAsMobile) updated.whatsapp = val
@@ -328,6 +328,7 @@ export default function ConsultationPage() {
   }
 
   const [payError, setPayError] = useState('')
+  const [issuedInvoice, setIssuedInvoice] = useState<BackendInvoice | null>(null)
   const [showBreakdown, setShowBreakdown] = useState(false)
   const [promo, setPromo] = useState<{ code: string; amountPaise: number } | null>(null)
   const price = addGst(PRICES.consultation).total
@@ -335,10 +336,28 @@ export default function ConsultationPage() {
   const baseDisplay = promo ? gstBreakdown(payPrice).base : PRICES.consultation
   const breakdown = gstBreakdown(payPrice)
 
+  useEffect(() => {
+    if (!submitted) return
+    if (issuedInvoice) {
+      downloadInvoicePdf(issuedInvoice)
+      return
+    }
+    downloadPaymentReceiptPdf({
+      customerName: `${form.firstName} ${form.lastName}`.trim() || 'Customer',
+      customerEmail: form.email.trim(),
+      customerPhone: withDialCode(mobileCode, form.mobile),
+      customerState: form.state,
+      customerPan: form.pan,
+      service: '1-on-1 Visa Consultation (30 mins)',
+      details: form.country ? `Destination: ${form.country}` : undefined,
+      totalPaidInr: payPrice,
+    })
+  }, [submitted])
+
   // Pay the consultation fee (incl. GST) with Razorpay; the booking is then saved and our team alerted
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!form.firstName || !form.email || !form.mobile || !form.country) {
+    if (!form.firstName || !form.email || !form.mobile || !form.country || !form.state || !form.pan) {
       toast.error('Please fill in all required fields.')
       return
     }
@@ -346,6 +365,7 @@ export default function ConsultationPage() {
       || (isValidEmail(form.email) ? '' : 'Please enter a valid email address.')
       || phoneError(mobileCode, form.mobile)
       || (!waSameAsMobile && form.whatsapp.trim() ? phoneError(waCode, form.whatsapp, 'WhatsApp number') : '')
+      || panError(form.pan, true)
     if (problem) { toast.error(problem); return }
     if (!showBreakdown) {
       setShowBreakdown(true)
@@ -384,6 +404,7 @@ export default function ConsultationPage() {
             })
             const vData = await vRes.json()
             if (!vData.success) throw new Error(vData.message)
+            if (vData.invoice) setIssuedInvoice(vData.invoice)
             setSubmitted(true)
             toast.success('Consultation booked! Check your email for the next steps.')
           } catch (err: any) {
@@ -514,12 +535,15 @@ export default function ConsultationPage() {
                     <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
                       <button
                         type="button"
-                        onClick={() => downloadPaymentReceiptPdf({
+                        onClick={() => issuedInvoice ? downloadInvoicePdf(issuedInvoice) : downloadPaymentReceiptPdf({
                           customerName: `${form.firstName} ${form.lastName}`.trim() || 'Customer',
                           customerEmail: form.email.trim(),
+                          customerPhone: withDialCode(mobileCode, form.mobile),
+                          customerState: form.state,
+                          customerPan: form.pan,
                           service: '1-on-1 Visa Consultation (30 mins)',
                           details: form.country ? `Destination: ${form.country}` : undefined,
-                          totalPaidInr: price,
+                          totalPaidInr: payPrice,
                         })}
                         className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-slate-200 bg-slate-100 text-slate-800 text-sm font-bold hover:bg-slate-200 transition-colors"
                       >
@@ -580,6 +604,12 @@ export default function ConsultationPage() {
                       <Select id="country"     label="Country You Apply For" icon={Globe} value={form.country}     onChange={set('country')}     options={COUNTRIES}     placeholder="Select Country" />
                     </div>
 
+                    {/* State & PAN for GST Billing */}
+                    <div className="grid sm:grid-cols-2 gap-5">
+                      <Select id="state" label="State *" icon={Globe} value={form.state} onChange={set('state')} options={INDIAN_STATES.map(s => s.name)} placeholder="Select State" />
+                      <Input id="pan" label="PAN Number" icon={Shield} value={form.pan} onChange={set('pan')} placeholder="ABCDXXXXXX" required />
+                    </div>
+
                     {/* Message */}
                     <Textarea id="message" label="How can we help you?" icon={MessageSquare} value={form.message} onChange={set('message')} placeholder="Tell us about your travel plans, destination, travel dates, or any specific concerns…" />
 
@@ -624,7 +654,7 @@ export default function ConsultationPage() {
                         onClick={e => {
                           e.preventDefault()
                           e.stopPropagation()
-                          if (!form.firstName || !form.email || !form.mobile || !form.country) {
+                          if (!form.firstName || !form.email || !form.mobile || !form.country || !form.state || !form.pan) {
                             toast.error('Please fill in all required fields.')
                             return
                           }
@@ -632,6 +662,7 @@ export default function ConsultationPage() {
                             || (isValidEmail(form.email) ? '' : 'Please enter a valid email address.')
                             || phoneError(mobileCode, form.mobile)
                             || (!waSameAsMobile && form.whatsapp.trim() ? phoneError(waCode, form.whatsapp, 'WhatsApp number') : '')
+                            || panError(form.pan, true)
                           if (problem) { toast.error(problem); return }
                           setShowBreakdown(true)
                         }}

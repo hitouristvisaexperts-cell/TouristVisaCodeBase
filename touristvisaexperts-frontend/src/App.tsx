@@ -32,6 +32,7 @@ import AdminEnquiries from './pages/admin/Enquiries'
 import AdminTestimonials from './pages/admin/Testimonials'
 import AdminDestinations from './pages/admin/Destinations'
 import AdminDocumentRequirements from './pages/admin/DocumentRequirements'
+import AdminInvoices from './pages/admin/Invoices'
 
 // Manager Pages
 import ManagerDashboard from './pages/manager/Dashboard'
@@ -48,6 +49,7 @@ import TeamNotifications from './pages/team/Notifications'
 
 // Client Pages
 import ClientStatus from './pages/client/Status'
+import ClientInvoices from './pages/client/Invoices'
 import ClientDocuments from './pages/client/Documents'
 import ClientMeetings from './pages/client/Meetings'
 import ClientNotifications from './pages/client/Notifications'
@@ -131,6 +133,7 @@ export default function App() {
             <Route path="testimonials" element={<AdminTestimonials />} />
             <Route path="destinations" element={<AdminDestinations />} />
             <Route path="document-requirements" element={<AdminDocumentRequirements />} />
+            <Route path="invoices" element={<AdminInvoices />} />
           </Route>
 
           {/* ── Manager Routes ── */}
@@ -172,6 +175,7 @@ export default function App() {
             <Route path="meetings" element={<ClientMeetings />} />
             <Route path="notifications" element={<ClientNotifications />} />
             <Route path="support" element={<ClientSupport />} />
+            <Route path="invoices" element={<ClientInvoices />} />
           </Route>
 
           {/* ── Public Website Routes (Homepage, Visas, Checkout, About, Contact, etc.) ── */}

@@ -33,6 +33,7 @@ const {
   reorderTestimonials, importDefaultTestimonials,
 } = require('../controllers/testimonialController');
 const { updateStatus, getDocuments, downloadDocument, verifyDocument, requestAdditionalDocument } = require('../controllers/teamController');
+const { adminListInvoices, adminGetInvoiceById } = require('../controllers/invoiceController');
 
 // All admin routes require auth + admin role
 router.use(protect, authorize(ROLES.ADMIN));
@@ -128,6 +129,10 @@ router.put(
 
 // Per-client activity timeline
 router.get('/clients/:id/activity', getClientActivity);
+
+// GST Invoices
+router.get('/invoices', adminListInvoices);
+router.get('/invoices/:id', adminGetInvoiceById);
 
 // Admin notifications
 router.get('/notifications', getMyNotifications);

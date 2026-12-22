@@ -155,8 +155,9 @@ function buildDefaultVisaConfig(visaType) {
         documents: [
           makeDoc('passport', 'Passport', 'Original passport bio-data page and all stamped/observation pages (6+ months validity).', 'mandatory', 1),
           makeDoc('passport_photo', 'Passport-size Photograph', 'Recent colour passport-size photograph on a plain white background.', 'mandatory', 2),
-          makeDoc('previous_visa_stamps', 'Previous Visas and Travel Stamps', 'Copies of previous visas and entry/exit stamps showing travel history (if applicable).', 'conditional', 3),
-          makeDoc('residence_permit', 'Residence Permit / eVisa / Share Code', 'Valid residence permit, BRP, eVisa, or UKVI Share Code (if residing outside home country).', 'conditional', 4),
+          makeDoc('pan_card', 'PAN Card', 'Clear copy of your PAN (Permanent Account Number) card.', 'mandatory', 3),
+          makeDoc('previous_visa_stamps', 'Previous Visas and Travel Stamps', 'Copies of previous visas and entry/exit stamps showing travel history (if applicable).', 'conditional', 4),
+          makeDoc('residence_permit', 'Residence Permit / eVisa / Share Code', 'Valid residence permit, BRP, eVisa, or UKVI Share Code (if residing outside home country).', 'conditional', 5),
         ],
       },
       {
@@ -304,6 +305,11 @@ function sanitizeDocumentConfig(raw) {
       }))
       .sort((a, b) => a.order - b.order);
     if (sections.length > 0) {
+      const idSec = sections.find((s) => s.id === 'passport_identity');
+      if (idSec && !idSec.documents.some((d) => d.id === 'pan_card')) {
+        idSec.documents.splice(2, 0, makeDoc('pan_card', 'PAN Card', 'Clear copy of your PAN (Permanent Account Number) card.', 'mandatory', 3));
+        idSec.documents.forEach((d, i) => { d.order = i + 1; });
+      }
       out[vt] = { visaType: vt, sections };
     }
   }

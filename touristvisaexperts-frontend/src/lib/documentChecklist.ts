@@ -158,8 +158,9 @@ export const DEFAULT_TOURIST_SECTIONS: DocumentSectionConfig[] = [
     documents: [
       { id: 'passport', name: 'Passport', description: 'Original passport bio-data page and all stamped/observation pages (6+ months validity).', requirement: 'mandatory', enabled: true, condition: null, order: 1 },
       { id: 'passport_photo', name: 'Passport-size Photograph', description: 'Recent colour passport-size photograph on a plain white background.', requirement: 'mandatory', enabled: true, condition: null, order: 2 },
-      { id: 'previous_visa_stamps', name: 'Previous Visas and Travel Stamps', description: 'Copies of previous visas and entry/exit stamps showing travel history (if applicable).', requirement: 'conditional', enabled: true, condition: null, order: 3 },
-      { id: 'residence_permit', name: 'Residence Permit / eVisa / Share Code', description: 'Valid residence permit, BRP, eVisa, or UKVI Share Code (if residing outside home country).', requirement: 'conditional', enabled: true, condition: null, order: 4 },
+      { id: 'pan_card', name: 'PAN Card', description: 'Clear copy of your PAN (Permanent Account Number) card.', requirement: 'mandatory', enabled: true, condition: null, order: 3 },
+      { id: 'previous_visa_stamps', name: 'Previous Visas and Travel Stamps', description: 'Copies of previous visas and entry/exit stamps showing travel history (if applicable).', requirement: 'conditional', enabled: true, condition: null, order: 4 },
+      { id: 'residence_permit', name: 'Residence Permit / eVisa / Share Code', description: 'Valid residence permit, BRP, eVisa, or UKVI Share Code (if residing outside home country).', requirement: 'conditional', enabled: true, condition: null, order: 5 },
     ],
   },
   {

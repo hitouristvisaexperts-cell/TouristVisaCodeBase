@@ -52,3 +52,5 @@ export const updateFamilyMembers = (members, clientId) =>
 export const createAddMembersOrder = (count, clientId) => api.post('/client/add-members/create-order', { count, clientId })
 export const verifyAddMembersPayment = (data, clientId) =>
   api.post('/client/add-members/verify', { ...data, clientId })
+export const getMyInvoices = () => api.get('/client/invoices')
+export const getMyInvoice = (id) => api.get(`/client/invoices/${id}`)

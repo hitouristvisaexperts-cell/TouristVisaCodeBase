@@ -13,6 +13,7 @@ const {
 const {
   razorpayClient, isValidSignature, fetchOrder, orderKind, claimPayment, finishPayment, releasePayment, escapeHtml, rupees,
 } = require('../utils/razorpayHelper');
+const { createInvoiceForPayment } = require('./invoiceController');
 
 // In-memory store for one-time exchange codes: code → { userId, expiresAt }
 const exchangeCodes = new Map();
@@ -230,12 +231,48 @@ exports.verifyPayment = async (req, res) => {
     }
     notifyAdmin({ user, selectedPkg, visaType, destinationCountry, razorpay_payment_id, amountPaid, applicants: applicantCount, previouslyRejected, coupon: notes.coupon }).catch(() => {});
 
+    let invoice = null;
+    try {
+      const billing = req.body.billing && typeof req.body.billing === 'object' ? req.body.billing : {
+        name,
+        email: normalizedEmail,
+        phone,
+        customerType: req.body.customerType,
+        billingAddress: req.body.billingAddress,
+        city: req.body.city,
+        state: req.body.state,
+        pinCode: req.body.pinCode,
+        pan: req.body.pan,
+        gstin: req.body.customerGstin,
+      };
+      if (billing.state) {
+        invoice = await createInvoiceForPayment({
+          userId: user._id,
+          clientId: client._id,
+          paymentId: razorpay_payment_id,
+          orderId: razorpay_order_id,
+          paymentMethod: 'Razorpay',
+          paymentStatus: 'paid',
+          serviceKind: 'visa',
+          serviceDescription: `${destinationCountry || 'Tourist'} Visa Assistance — ${client.packageType}`,
+          serviceDetails: `${applicantCount} applicant${applicantCount > 1 ? 's' : ''}`,
+          totalPaise: amountPaid || paidAmountRupees * 100,
+          billing,
+          fallbackName: user.name,
+          fallbackEmail: user.email,
+          fallbackPhone: user.phone,
+        });
+      }
+    } catch (invErr) {
+      console.error('Visa invoice generation skipped:', invErr.message);
+    }
+
     if (existing) {
       const exchangeCode = crypto.randomBytes(32).toString('hex');
       exchangeCodes.set(exchangeCode, { userId: existing._id.toString(), expiresAt: Date.now() + 5 * 60 * 1000 });
-      return res.json({ success: true, isNewUser: false, exchangeCode, message: 'Payment confirmed! Redirecting to your portal…' });
+      return res.json({ success: true, isNewUser: false, exchangeCode, invoice, message: 'Payment confirmed! Redirecting to your portal…' });
     }
-    res.json({ success: true, isNewUser: true, message: 'Payment verified! Check your email for login credentials.' });
+    res.json({ success: true, isNewUser: true, invoice, message: 'Payment verified! Check your email for login credentials.' });
   } catch (err) {
     console.error('Verify payment error:', err.message);
     await releasePayment(claim.record);

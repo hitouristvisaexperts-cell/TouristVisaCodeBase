@@ -25,17 +25,17 @@ import destSchengen from '../assets/dest-schengen.jpg'
 import destUK from '../assets/dest-uk.jpg'
 import { detectCountryCode } from '../lib/geo'
 import { formatInr, gstBreakdown, addGst, PRICES } from '../lib/pricing'
-import { downloadPaymentReceiptPdf } from '../lib/receiptPdf'
+import { downloadPaymentReceiptPdf, downloadInvoicePdf, type BackendInvoice } from '../lib/receiptPdf'
 import { AIRPORTS, searchAirports, normalizeAirportQuery } from '../lib/airports'
 import type { Airport } from '../lib/airports'
 import { PromoCodeBox } from '../components/site/PromoCodeBox'
-import { nameError, titleError, ALLOWED_PASSENGER_TITLES, isValidEmail } from '../lib/validate'
+import { nameError, titleError, ALLOWED_PASSENGER_TITLES, isValidEmail, INDIAN_STATES, cleanPan, panError } from '../lib/validate'
 
 /* ─── Types ──────────────────────────────────────────────────────── */
 type TripType = 'one-way' | 'round-trip'
 type Step = 1 | 2 | 3
 
-interface Passenger { title: string; firstName: string; lastName: string; email: string }
+interface Passenger { title: string; firstName: string; lastName: string; email: string; state?: string; pan?: string }
 interface RouteData { from: string; to: string; departure: string; returnDate: string; tripType: TripType; applyingFrom: string }
 
 const TITLES: string[] = [...ALLOWED_PASSENGER_TITLES]
@@ -760,7 +760,20 @@ function Step2({ passengers, setPassengers, onNext, onBack }: {
             </div>
             <div className="p-4 bg-white space-y-3">
               {i === 0 && (
-                <FloatInput label="Email Address" value={p.email} onChange={v => update(i, 'email', v)} type="email" icon={Mail} />
+                <>
+                  <FloatInput label="Email Address" value={p.email} onChange={v => update(i, 'email', v)} type="email" icon={Mail} />
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <LightSelect
+                      options={INDIAN_STATES.map(s => s.name)}
+                      value={p.state || ''}
+                      onChange={v => update(i, 'state', v)}
+                      placeholder="Select State *"
+                      required
+                      ariaLabel="Billing State"
+                    />
+                    <FloatInput label="PAN Number *" value={p.pan || ''} onChange={v => update(i, 'pan', cleanPan(v))} icon={Shield} />
+                  </div>
+                </>
               )}
               {/* Phones: one field per row (three in a row squeezed the name boxes to a few pixels) */}
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
@@ -829,6 +842,9 @@ function Step2({ passengers, setPassengers, onNext, onBack }: {
               if (problem) { toast.error(`Passenger ${i + 1}: ${problem}`); return }
             }
             if (!isValidEmail(passengers[0].email)) { toast.error('Please enter a valid email for Passenger 1'); return }
+            if (!passengers[0].state) { toast.error('Please select your billing state'); return }
+            const pErr = panError(passengers[0].pan || '', true)
+            if (pErr) { toast.error(pErr); return }
             onNext()
           }}
           className="flex items-center gap-2.5 px-7 py-2.5 rounded-xl font-bold text-sm text-white"
@@ -851,6 +867,24 @@ function Step3({ route, passengers, onBack }: { route: RouteData; passengers: Pa
   const [promo, setPromo] = useState<{ code: string; amountPaise: number } | null>(null)
   const [loading, setLoading] = useState(false)
   const [done, setDone] = useState(false)
+  const [issuedInvoice, setIssuedInvoice] = useState<BackendInvoice | null>(null)
+
+  useEffect(() => {
+    if (!done) return
+    if (issuedInvoice) {
+      downloadInvoicePdf(issuedInvoice)
+      return
+    }
+    downloadPaymentReceiptPdf({
+      customerName: passengers[0] ? `${passengers[0].firstName} ${passengers[0].lastName}`.trim() || 'Customer' : 'Customer',
+      customerEmail: passengers[0]?.email || '',
+      customerState: passengers[0]?.state || '',
+      customerPan: passengers[0]?.pan || '',
+      service: 'Flight Itinerary Reservation',
+      details: `${route.from && route.to ? `${getCity(route.from)} to ${getCity(route.to)} · ` : ''}${passengers.length} passenger${passengers.length > 1 ? 's' : ''}`,
+      totalPaidInr: payTotal,
+    })
+  }, [done])
 
   // All customers pay in INR via Razorpay, regardless of the "I'm Applying From" selection
   const currencyInfo = INR_CURRENCY
@@ -957,6 +991,7 @@ function Step3({ route, passengers, onBack }: { route: RouteData; passengers: Pa
             })
             const verifyData = await verifyRes.json()
             if (!verifyData.success) throw new Error(verifyData.message)
+            if (verifyData.invoice) setIssuedInvoice(verifyData.invoice)
             setLoading(false); setDone(true)
             toast.success('Reservation confirmed! Check your email.')
           } catch (err: any) {
@@ -1061,9 +1096,11 @@ function Step3({ route, passengers, onBack }: { route: RouteData; passengers: Pa
       <p className="text-gray-400 text-xs mt-4">Our team will verify and deliver it to your inbox.</p>
       <button
         type="button"
-        onClick={() => downloadPaymentReceiptPdf({
+        onClick={() => issuedInvoice ? downloadInvoicePdf(issuedInvoice) : downloadPaymentReceiptPdf({
           customerName: passengers[0] ? `${passengers[0].firstName} ${passengers[0].lastName}`.trim() || 'Customer' : 'Customer',
           customerEmail: passengers[0]?.email || '',
+          customerState: passengers[0]?.state || '',
+          customerPan: passengers[0]?.pan || '',
           service: 'Flight Itinerary Reservation',
           details: `${route.from && route.to ? `${getCity(route.from)} to ${getCity(route.to)} · ` : ''}${passengers.length} passenger${passengers.length > 1 ? 's' : ''}`,
           totalPaidInr: payTotal,

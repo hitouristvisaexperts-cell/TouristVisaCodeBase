@@ -29,6 +29,7 @@ const {
   verifyAddMembersPayment,
   raiseFlag,
 } = require('../controllers/clientController');
+const { getMyInvoices, getMyInvoiceById } = require('../controllers/invoiceController');
 
 router.use(protect, authorize(ROLES.CLIENT));
 
@@ -46,6 +47,8 @@ router.get('/meetings', getMeetings);
 router.get('/notifications', getNotifications);
 router.put('/notifications/:id/read', markNotificationRead);
 router.get('/notes', getNotes);
+router.get('/invoices', getMyInvoices);
+router.get('/invoices/:id', getMyInvoiceById);
 router.post('/support', sendSupport);
 router.put('/family-members', updateFamilyMembers);
 router.put('/flag', raiseFlag);

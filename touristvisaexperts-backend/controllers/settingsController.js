@@ -3,6 +3,7 @@ const Document = require('../models/Document');
 const AuditLog = require('../models/AuditLog');
 const { getPrices, invalidatePrices, sanitizePrices, sanitizeCoupons } = require('../utils/pricing');
 const { getDefaultDocumentConfig, sanitizeDocumentConfig } = require('../utils/documentConfig');
+const { getInvoiceConfig, sanitizeInvoiceConfig } = require('../utils/gstInvoice');
 
 // GET /api/settings/public — no auth, returns Calendly URL + admin WhatsApp
 exports.getPublicSettings = async (req, res) => {
@@ -80,6 +81,9 @@ exports.getSettings = async (req, res) => {
     const docs = await Settings.find();
     const map = {};
     docs.forEach(d => { map[d.key] = d.value; });
+    if (!map.invoiceConfig) {
+      map.invoiceConfig = JSON.stringify(await getInvoiceConfig());
+    }
     res.json({ success: true, data: map });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -87,7 +91,7 @@ exports.getSettings = async (req, res) => {
 };
 
 // PUT /api/settings — admin only, upserts known keys (values are validated before saving)
-const SETTING_KEYS = ['calendlyUrl', 'adminWhatsApp', 'prices', 'pricing', 'cashback', 'coupons'];
+const SETTING_KEYS = ['calendlyUrl', 'adminWhatsApp', 'prices', 'pricing', 'cashback', 'coupons', 'invoiceConfig'];
 exports.updateSettings = async (req, res) => {
   try {
     const updates = req.body || {};
@@ -96,13 +100,14 @@ exports.updateSettings = async (req, res) => {
 
     const clean = {};
     for (const [key, raw] of Object.entries(updates)) {
-      if (key === 'coupons' || key === 'prices' || key === 'cashback' || key === 'pricing') {
+      if (key === 'coupons' || key === 'prices' || key === 'cashback' || key === 'pricing' || key === 'invoiceConfig') {
         let parsed;
         try { parsed = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch {
           return res.status(400).json({ success: false, message: `Invalid ${key} data.` });
         }
         if (key === 'coupons') parsed = sanitizeCoupons(parsed);
         if (key === 'prices') parsed = sanitizePrices(parsed);
+        if (key === 'invoiceConfig') parsed = sanitizeInvoiceConfig(parsed);
         if (key === 'cashback' && (typeof parsed !== 'object' || parsed === null)) {
           return res.status(400).json({ success: false, message: 'Invalid cashback data.' });
         }
