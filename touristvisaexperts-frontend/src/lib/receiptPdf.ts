@@ -211,6 +211,10 @@ export function downloadInvoicePdf(inv: BackendInvoice): void {
     const x = rightX - approxWidth(str, size, bold)
     text(str, x, y, size, bold, r, g, b)
   }
+  const textCenter = (str: string, centerX: number, y: number, size: number, bold = false, r = 0.10, g = 0.13, b = 0.19) => {
+    const x = centerX - approxWidth(str, size, bold) / 2
+    text(str, x, y, size, bold, r, g, b)
+  }
 
   // Top Title (Clean white background)
   text(supplier.tradeName || 'Tourist Visa Experts', 48, 775, 22, true, 0.075, 0.161, 0.294)
@@ -326,29 +330,24 @@ export function downloadInvoicePdf(inv: BackendInvoice): void {
   text(String(inv.paymentStatus || 'paid').toUpperCase(), 274, payY, 9, false, 0.12, 0.16, 0.22)
 
   // Footer
-  line(48, payY - 34, 547, payY - 34, 0.88, 0.90, 0.93)
-  if (inv.isSample) {
-    text(
-      'This sample invoice is for demonstration purposes and applies to all customer categories.',
-      48,
-      payY - 52,
-      8.5,
-      false,
-      0.392,
-      0.455,
-      0.545,
-    )
-  } else {
-    text(
-      'This is a computer-generated GST tax invoice. For support: support@touristvisaexperts.com | https://touristvisaexperts.com',
-      48,
-      payY - 52,
-      8.5,
-      false,
-      0.392,
-      0.455,
-      0.545,
-    )
+  line(48, payY - 30, 547, payY - 30, 0.88, 0.90, 0.93)
+  const para1 = wrapText(
+    'This sample invoice is for demonstration purposes and applies to all customer categories, including individuals, students, employees, business owners, and corporate clients.',
+    98,
+  )
+  const para2 = wrapText(
+    "GST is calculated at 18% based on the latest CA clarification. SAC code 998559, applicable tax treatment, PAN, customer GSTIN, and TCS requirements are subject to confirmation by the CA. Actual invoices will be generated based on the customer's billing details, selected services, place of supply, and applicable tax regulations.",
+    98,
+  )
+  let footY = payY - 48
+  for (const ln of para1) {
+    textCenter(ln, 297.5, footY, 8.5, false, 0.392, 0.455, 0.545)
+    footY -= 12
+  }
+  footY -= 8
+  for (const ln of para2) {
+    textCenter(ln, 297.5, footY, 8.5, false, 0.392, 0.455, 0.545)
+    footY -= 12
   }
 
   const stream = cmds.join('\n')

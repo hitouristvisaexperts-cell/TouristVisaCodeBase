@@ -143,7 +143,7 @@ export default function InvoicePreviewModal({ invoice, onClose }) {
         </table>
 
         {/* Amount in Words & Payment Info */}
-        <div style={{ fontSize: 12.5, lineHeight: 1.7, color: '#1e293b', marginBottom: 20 }}>
+        <div style={{ fontSize: 12.5, lineHeight: 1.7, color: '#1e293b', marginBottom: 16 }}>
           {invoice.amountInWords && (
             <div><strong>Amount in words:</strong> {invoice.amountInWords}</div>
           )}
@@ -151,6 +151,15 @@ export default function InvoicePreviewModal({ invoice, onClose }) {
             <strong>Payment mode:</strong> {invoice.paymentMethod || 'Razorpay'} &nbsp;&nbsp;
             <strong>Payment status:</strong> {String(invoice.paymentStatus || 'paid').toUpperCase()}
           </div>
+        </div>
+
+        <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: 14, marginBottom: 20, fontSize: 11.5, lineHeight: 1.6, color: '#64748b', textAlign: 'center' }}>
+          <p style={{ margin: '0 0 10px' }}>
+            This sample invoice is for demonstration purposes and applies to all customer categories, including individuals, students, employees, business owners, and corporate clients.
+          </p>
+          <p style={{ margin: 0 }}>
+            GST is calculated at 18% based on the latest CA clarification. SAC code 998559, applicable tax treatment, PAN, customer GSTIN, and TCS requirements are subject to confirmation by the CA. Actual invoices will be generated based on the customer&apos;s billing details, selected services, place of supply, and applicable tax regulations.
+          </p>
         </div>
 
         {/* Actions */}
